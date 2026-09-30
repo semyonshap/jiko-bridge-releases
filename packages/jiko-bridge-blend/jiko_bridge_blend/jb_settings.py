@@ -28,6 +28,12 @@ class JB_PG_SceneSettings(bpy.types.PropertyGroup):  # pylint: disable=invalid-n
 
     solo: bpy.props.CollectionProperty(type=JB_PG_SoloEntry)  # type: ignore[valid-type]
 
+    import_with_materials: bpy.props.BoolProperty(  # type: ignore[valid-type]
+        name="Import with materials",
+        description="Import texture assets for materials assigned to imported geometry",
+        default=False,
+    )
+
     export_format: bpy.props.EnumProperty(  # type: ignore[valid-type]
         name="Export Format",
         items=[
@@ -58,6 +64,17 @@ class JbSettings(JbSettingsBase):
         if s is None:
             return "fbx"
         return s.export_format
+
+    def get_import_with_materials(self) -> bool:
+        """Whether geometry import also imports materials, disabled by default."""
+        settings = self.scene_settings
+        return bool(settings and settings.import_with_materials)
+
+    def set_import_with_materials(self, enabled: bool) -> None:
+        """Store the material import toggle in the scene."""
+        settings = self.scene_settings
+        if settings is not None:
+            settings.import_with_materials = enabled
 
     def load_solo(self) -> list[list]:
         """Return the stored solo selections, newest first."""

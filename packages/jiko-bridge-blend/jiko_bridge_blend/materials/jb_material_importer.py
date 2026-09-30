@@ -4,7 +4,7 @@ import bpy
 from jiko_bridge_client import AssetFile, AssetModel, get_logger
 
 from ..jb_types import JbMaterialImporterBase
-from .jb_standard_material import JBStandardMaterial
+from .jb_standard_node_material import JbStandardNodeMaterial
 
 material_import_logger = get_logger(__name__)
 
@@ -12,8 +12,10 @@ material_import_logger = get_logger(__name__)
 class JbMaterialImporter(JbMaterialImporterBase):
     """Material importer that handles Blender materials."""
 
-    def __init__(self, source):
+    def __init__(self, source, scene=None):
+        self.scene = scene
         self.source = source
+        self._standard = JbStandardNodeMaterial()
 
     def get_material_name(self, material):
         """Return the material name, or None if the material is missing."""
@@ -42,7 +44,6 @@ class JbMaterialImporter(JbMaterialImporterBase):
             material_import_logger.error("Failed to create material: %s", material_name)
             return None
 
-        standard = JBStandardMaterial(material)
-        standard.apply_channel(channel, path)
+        self._standard.apply_channel(material, channel, path)
 
         return material

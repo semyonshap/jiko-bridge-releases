@@ -4,6 +4,7 @@ from jiko_bridge_c4d.jb_types import JbSettingsBase
 IDC_SETTINGS_COMBO = 3001
 IDC_SETTINGS_OK = 3002
 IDC_SETTINGS_CANCEL = 3003
+IDC_SETTINGS_IMPORT_WITH_MATERIALS = 3004
 
 COMBO_OPTIONS_EXPORT_FORMAT = [
     "fbx",
@@ -19,6 +20,7 @@ class JbSettings(JbSettingsBase):
     _MAX_SOLO_SLOTS = 10
 
     _SETTING_EXPORT_FORMAT = 1057234
+    _SETTING_IMPORT_WITH_MATERIALS = 1057235
 
     def __init__(self, doc: c4d.documents.BaseDocument):
         self._doc = doc
@@ -48,6 +50,16 @@ class JbSettings(JbSettingsBase):
         """Set export format for exporting"""
         bc = self._get_container()
         bc.SetInt32(self._SETTING_EXPORT_FORMAT, index)
+        self._save_container(bc)
+
+    def get_import_with_materials(self) -> bool:
+        """Whether geometry import also imports materials, disabled by default."""
+        return self._get_container().GetBool(self._SETTING_IMPORT_WITH_MATERIALS, False)
+
+    def set_import_with_materials(self, enabled: bool) -> None:
+        """Store the material import toggle in the document."""
+        bc = self._get_container()
+        bc.SetBool(self._SETTING_IMPORT_WITH_MATERIALS, enabled)
         self._save_container(bc)
 
     def load_solo(self) -> list[list]:
@@ -84,6 +96,10 @@ class JbSettingsDialog(c4d.gui.GeDialog):
         self.GroupBegin(0, c4d.BFH_SCALEFIT, 1, 0, "", 0)
         self.GroupBorderSpace(10, 10, 10, 10)
 
+        self.AddCheckbox(
+            IDC_SETTINGS_IMPORT_WITH_MATERIALS, c4d.BFH_LEFT, name="Import with materials"
+        )
+
         self.AddStaticText(0, c4d.BFH_LEFT, name="Export Format:")
         self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT)
         for i, label in enumerate(COMBO_OPTIONS_EXPORT_FORMAT):
@@ -100,12 +116,16 @@ class JbSettingsDialog(c4d.gui.GeDialog):
         return True
 
     def InitValues(self):
+        self.SetBool(IDC_SETTINGS_IMPORT_WITH_MATERIALS, self._settings.get_import_with_materials())
         index = COMBO_OPTIONS_EXPORT_FORMAT.index(self._settings.get_export_format())
         self.SetInt32(IDC_SETTINGS_COMBO, index)
         return True
 
     def Command(self, cmd_id, _msg):
         if cmd_id == IDC_SETTINGS_OK:
+            self._settings.set_import_with_materials(
+                self.GetBool(IDC_SETTINGS_IMPORT_WITH_MATERIALS)
+            )
             self._settings.set_export_format(self.GetInt32(IDC_SETTINGS_COMBO))
             self.Close()
         elif cmd_id == IDC_SETTINGS_CANCEL:

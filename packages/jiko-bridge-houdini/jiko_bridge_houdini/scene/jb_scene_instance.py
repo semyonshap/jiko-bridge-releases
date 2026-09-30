@@ -53,7 +53,7 @@ class JbSceneInstance(JbSceneContainer):
 
     def get_names_from_placeholder(self, obj) -> list[str]:
         """The asset names a placeholder asks for; a container asks for nothing."""
-        if not isinstance(obj, Usd.Prim) or not obj.IsA(UsdGeom.Mesh):
+        if not isinstance(obj, Usd.Prim) or not obj.IsA("Mesh"):
             return []
         time = Usd.TimeCode.Default()
         points = UsdGeom.Mesh(obj).GetPointsAttr().Get(time)
@@ -66,7 +66,7 @@ class JbSceneInstance(JbSceneContainer):
             if name and name not in names:
                 names.append(name)
 
-        candidates = [obj] + [child for child in obj.GetChildren() if child.IsA(UsdGeom.Subset)]
+        candidates = [obj] + [child for child in obj.GetChildren() if child.IsA("Subset")]
         for candidate in candidates:
             material, _ = UsdShade.MaterialBindingAPI(candidate).ComputeBoundMaterial()
             if material:

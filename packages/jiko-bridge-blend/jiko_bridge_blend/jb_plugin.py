@@ -32,6 +32,7 @@ class JB_PT_Commands(bpy.types.Panel):  # pylint: disable=invalid-name
         if settings is not None:
             box = col.box()
             box.label(text="Settings", icon="PREFERENCES")
+            box.prop(settings, "import_with_materials", text="Import with materials")
             box.prop(settings, "export_format", text="Export Format")
 
 

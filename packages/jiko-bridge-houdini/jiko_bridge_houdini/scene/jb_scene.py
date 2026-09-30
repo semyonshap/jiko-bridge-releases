@@ -22,11 +22,6 @@ class JbScene(JbSceneFile):
         """Write the layers of one finished asset, and of the assets it pulled in."""
         self._save_layers()
 
-    def _save_layers(self) -> None:
-        """Write every container the import opened; unchanged layers are skipped."""
-        for container in self._containers.values():
-            self._save_container(container)
-
     @property
     def source(self) -> JbSource:
         """The node the running import is driven from."""

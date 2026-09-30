@@ -19,7 +19,8 @@ material_import_logger = get_logger(__name__)
 class JbMaterialImporter(JbMaterialImporterBase):
     """Material importer that handles different renderers."""
 
-    def __init__(self, source: JbSource):
+    def __init__(self, source: JbSource, scene=None):
+        self.scene = scene
         self._redshift = JbRedshiftNodeMaterial()
         self._arnold = JbArnoldNodeMaterial()
         self._standard = JbStandardNodeMaterial()

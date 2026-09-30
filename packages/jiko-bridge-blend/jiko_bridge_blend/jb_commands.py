@@ -11,6 +11,7 @@ class JbAssetImporter(JbAssetImporterBase):
 
     scene_class = JbScene
     materials_class = JbMaterialImporter
+    settings_class = JbSettings
 
 
 class JbAssetExporter(JbAssetExporterBase):

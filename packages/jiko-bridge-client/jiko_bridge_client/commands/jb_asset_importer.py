@@ -12,6 +12,7 @@ from ..contracts import (
     JbMatrixT,
     JbObjectT,
     JbSceneABC,
+    JbSettingsABC,
     JbSourceT,
 )
 from ..logger import get_logger
@@ -29,13 +30,15 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
     materials_class: type[JbMaterialImporterABC[JbSourceT, JbMaterialT]]
+    settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
 
     def __init__(self, source: JbSourceT):
         self.source = source
         self.api = JbAPI()
         self.scene = self.scene_class(source)
-        self.materials = self.materials_class(source)
-        self._asset_cache: dict[str, AssetModel | None] = {}
+        self.materials = self.materials_class(source, self.scene)
+        self.settings = self.settings_class(source)
+        self._cached_assets: dict[str, AssetModel | None] = {}
 
     @property
     def logger(self) -> Logger:
@@ -44,9 +47,15 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def import_assets(self) -> None:
         """Imports assets by selection."""
-        self._asset_cache = {}
-        for asset in self._collect_assets():
-            self._import_single(asset)
+        self._cached_assets = {}
+        assets = self._collect_assets()
+        visited: set[AssetModel] = set()
+        for asset in assets:
+            if asset in visited:
+                continue
+            visited.add(asset)
+            self._cached_assets[f"{asset.pack_name}__{asset.asset_name}"] = asset
+            assets.extend(self._import_single(asset))
 
     def import_message(self) -> str:
         """Return a confirmation message based on the current selection."""
@@ -63,16 +72,19 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             )
         return "Import active asset from Jiko Bridge."
 
-    def _collect_data(self) -> tuple[list[JbMaterialT], list[JbContainerT]]:
-        objects = cast(List[JbObjectT], self.scene.get_selection())
+    def _collect_data(
+        self, objects: list[JbObjectT] | None = None
+    ) -> tuple[list[JbMaterialT], list[JbContainerT]]:
+        if objects is None:
+            objects = cast(List[JbObjectT], self.scene.get_selection())
         return (
             self.scene.get_materials_from_objects(objects),
             self.scene.get_containers_from_objects(objects),
         )
 
-    def _collect_assets(self) -> list[AssetModel]:
+    def _collect_assets(self, objects: list[JbObjectT] | None = None) -> list[AssetModel]:
         assets: list[AssetModel] = []
-        materials, containers = self._collect_data()
+        materials, containers = self._collect_data(objects)
         if materials:
             for material in materials:
                 name = self.materials.get_material_name(material)
@@ -86,6 +98,8 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                     self.materials.set_material_name(
                         material, f"{asset.pack_name}__{asset.asset_name}"
                     )
+        elif objects is not None:
+            return assets
         elif containers:
             for container in containers:
                 asset = self._asset_from_container(container)
@@ -108,21 +122,29 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.scene.clear_container(container)
         return asset
 
-    def _import_single(self, asset: AssetModel) -> None:
+    def _import_single(self, asset: AssetModel) -> list[AssetModel]:
+        assets: list[AssetModel] = []
         container: JbContainerT | None = None
+        material: JbMaterialT | None = None
+        has_models = any(file.bridge_type == "model" for file in asset.files)
         for file in asset.files:
             match file.bridge_type:
                 case "model":
                     container = self._create_model(asset, file)
-                    self._convert_to_instances(container)
+                    assets.extend(self._convert_to_instances(container))
                 case "material":
-                    material = self.materials.import_material(asset, file)
-                    if material:
-                        self.scene.merge_duplicates_materials(material)
+                    if has_models and not self.settings.get_import_with_materials():
+                        continue
+                    imported = self.materials.import_material(asset, file)
+                    if imported:
+                        material = imported
                 case _:
                     self.logger.warning("Unsupported bridge type: %s", file.bridge_type)
+        if material:
+            self.scene.merge_duplicates_materials(material)
         if container is not None:
             self.scene.finish_asset(container)
+        return assets
 
     def _create_model(self, asset: AssetModel, file: AssetFile) -> JbContainerT:
         container = self.scene.get_container(asset)
@@ -133,7 +155,8 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.scene.create_instance(container, asset)
         return container
 
-    def _convert_to_instances(self, container: JbContainerT) -> None:
+    def _convert_to_instances(self, container: JbContainerT) -> list[AssetModel]:
+        assets: list[AssetModel] = []
         queue = [container]
         visited: set[str] = set()
         while queue:
@@ -154,6 +177,10 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                 if asset_container:
                     queue.append(asset_container)
             self.scene.cleanup_container(current)
+            if self.settings.get_import_with_materials():
+                objects = cast(List[JbObjectT], self.scene.walk([current]))
+                assets.extend(self._collect_assets(objects))
+        return assets
 
     def _resolve_asset(self, name: str, search: bool = True) -> AssetModel | None:
         """Resolve an asset by bundled name or by search, caching misses too.
@@ -161,22 +188,27 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         A name without the bundle marker is looked up by search only when *search*
         allows it, so the name of a geometry group stays a name, not an asset.
         """
-        if name in self._asset_cache:
-            return self._asset_cache[name]
+        if name in self._cached_assets:
+            return self._cached_assets[name]
         query = AssetModel.from_string(name)
+        if query is None and not search:
+            return None
         asset = self.api.get_asset(query) if query else None
         if asset is None and (search or query):
             asset = self.api.get_asset_by_search(name)
-        self._asset_cache[name] = asset
+        self._cached_assets[name] = asset
         return asset
 
     def _resolve_placeholder(
         self, obj: JbObjectT, container: JbContainerT, asset_model: AssetModel
     ) -> JbContainerT | None:
+        files = [file for file in asset_model.files if file.bridge_type == "model"]
+        if not files:
+            return None
         asset_container = self.scene.get_container(asset_model)
         created = False
         if not asset_container:
-            for file in asset_model.files:
+            for file in files:
                 asset_container = self.scene.create_container(asset_model, file)
                 if self.scene.get_container(asset_model) is None:
                     self.scene.import_with_temp(cast(str, file.filepath), asset_container)

@@ -23,6 +23,17 @@ class JbSettings(JbSettingsBase):
         """Reserved by the common DCC interface."""
         self.logger.warning("Houdini JbSettings.get_export_format is not implemented.")
 
+    def get_import_with_materials(self) -> bool:
+        """Whether geometry import also imports materials, disabled by default."""
+        parm = self.source.parm("import_with_materials")
+        return bool(parm.eval()) if parm is not None else False
+
+    def set_import_with_materials(self, enabled: bool) -> None:
+        """Store the material import toggle on the HDA."""
+        parm = self.source.parm("import_with_materials")
+        if parm is not None:
+            parm.set(enabled)
+
     def load_solo(self) -> list[list]:
         """Reserved by the common DCC interface."""
         self.logger.warning("Houdini JbSettings.load_solo is not implemented.")

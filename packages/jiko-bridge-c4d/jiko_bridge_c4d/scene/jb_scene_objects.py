@@ -146,13 +146,12 @@ class JbSceneObjects(JbSceneBase):
             return
 
         for obj in self.walk(self.source.GetObjects()):
-            while obj:
-                tag = obj.GetFirstTag()
-                while tag:
-                    if tag.GetType() == c4d.Ttexture:
-                        if tag[c4d.TEXTURETAG_MATERIAL] in duplicates:
-                            tag[c4d.TEXTURETAG_MATERIAL] = material
-                    tag = tag.GetNext()
+            tag = obj.GetFirstTag()
+            while tag:
+                if tag.GetType() == c4d.Ttexture:
+                    if tag[c4d.TEXTURETAG_MATERIAL] in duplicates:
+                        tag[c4d.TEXTURETAG_MATERIAL] = material
+                tag = tag.GetNext()
 
         for dup in duplicates:
             dup.Remove()

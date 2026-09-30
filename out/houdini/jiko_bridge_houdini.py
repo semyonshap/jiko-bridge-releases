@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from logging import Logger
 from pathlib import Path
 import hou
-from pxr import Usd, Sdf, UsdGeom, Tf, Gf, UsdShade
+from pxr import Usd, UsdShade, Sdf, Gf, Tf, UsdGeom
 import math
 import struct
 
@@ -245,6 +245,14 @@ class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
         """Return the current export format (e.g. 'fbx', 'abc')."""
 
     @abstractmethod
+    def get_import_with_materials(self) -> bool:
+        """Whether model import also resolves and imports the objects' materials."""
+
+    @abstractmethod
+    def set_import_with_materials(self, enabled: bool) -> None:
+        """Store whether model import also imports materials."""
+
+    @abstractmethod
     def load_solo(self) -> list[list[JbContainerT]]:
         """Return the stored solo selections, newest first."""
 
@@ -449,7 +457,7 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
     """Abstract base class for Material Importers."""
 
     @abstractmethod
-    def __init__(self, source: JbSourceT) -> None:
+    def __init__(self, source: JbSourceT, scene: JbSceneABC | None=None) -> None:
         ...
 
     @abstractmethod
@@ -571,13 +579,15 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
     """
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
     materials_class: type[JbMaterialImporterABC[JbSourceT, JbMaterialT]]
+    settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
 
     def __init__(self, source: JbSourceT):
         self.source = source
         self.api = JbAPI()
         self.scene = self.scene_class(source)
-        self.materials = self.materials_class(source)
-        self._asset_cache: dict[str, AssetModel | None] = {}
+        self.materials = self.materials_class(source, self.scene)
+        self.settings = self.settings_class(source)
+        self._cached_assets: dict[str, AssetModel | None] = {}
 
     @property
     def logger(self) -> Logger:
@@ -586,9 +596,15 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def import_assets(self) -> None:
         """Imports assets by selection."""
-        self._asset_cache = {}
-        for asset in self._collect_assets():
-            self._import_single(asset)
+        self._cached_assets = {}
+        assets = self._collect_assets()
+        visited: set[AssetModel] = set()
+        for asset in assets:
+            if asset in visited:
+                continue
+            visited.add(asset)
+            self._cached_assets[f'{asset.pack_name}__{asset.asset_name}'] = asset
+            assets.extend(self._import_single(asset))
 
     def import_message(self) -> str:
         """Return a confirmation message based on the current selection."""
@@ -599,13 +615,14 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             return f'Import assets for asset containers?\n{len(containers)} asset container(s) found in selection.'
         return 'Import active asset from Jiko Bridge.'
 
-    def _collect_data(self) -> tuple[list[JbMaterialT], list[JbContainerT]]:
-        objects = cast(List[JbObjectT], self.scene.get_selection())
+    def _collect_data(self, objects: list[JbObjectT] | None=None) -> tuple[list[JbMaterialT], list[JbContainerT]]:
+        if objects is None:
+            objects = cast(List[JbObjectT], self.scene.get_selection())
         return (self.scene.get_materials_from_objects(objects), self.scene.get_containers_from_objects(objects))
 
-    def _collect_assets(self) -> list[AssetModel]:
+    def _collect_assets(self, objects: list[JbObjectT] | None=None) -> list[AssetModel]:
         assets: list[AssetModel] = []
-        materials, containers = self._collect_data()
+        materials, containers = self._collect_data(objects)
         if materials:
             for material in materials:
                 name = self.materials.get_material_name(material)
@@ -617,6 +634,8 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                 assets.append(asset)
                 if not AssetModel.from_string(name):
                     self.materials.set_material_name(material, f'{asset.pack_name}__{asset.asset_name}')
+        elif objects is not None:
+            return assets
         elif containers:
             for container in containers:
                 asset = self._asset_from_container(container)
@@ -639,21 +658,29 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.scene.clear_container(container)
         return asset
 
-    def _import_single(self, asset: AssetModel) -> None:
+    def _import_single(self, asset: AssetModel) -> list[AssetModel]:
+        assets: list[AssetModel] = []
         container: JbContainerT | None = None
+        material: JbMaterialT | None = None
+        has_models = any((file.bridge_type == 'model' for file in asset.files))
         for file in asset.files:
             match file.bridge_type:
                 case 'model':
                     container = self._create_model(asset, file)
-                    self._convert_to_instances(container)
+                    assets.extend(self._convert_to_instances(container))
                 case 'material':
-                    material = self.materials.import_material(asset, file)
-                    if material:
-                        self.scene.merge_duplicates_materials(material)
+                    if has_models and (not self.settings.get_import_with_materials()):
+                        continue
+                    imported = self.materials.import_material(asset, file)
+                    if imported:
+                        material = imported
                 case _:
                     self.logger.warning('Unsupported bridge type: %s', file.bridge_type)
+        if material:
+            self.scene.merge_duplicates_materials(material)
         if container is not None:
             self.scene.finish_asset(container)
+        return assets
 
     def _create_model(self, asset: AssetModel, file: AssetFile) -> JbContainerT:
         container = self.scene.get_container(asset)
@@ -664,7 +691,8 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.scene.create_instance(container, asset)
         return container
 
-    def _convert_to_instances(self, container: JbContainerT) -> None:
+    def _convert_to_instances(self, container: JbContainerT) -> list[AssetModel]:
+        assets: list[AssetModel] = []
         queue = [container]
         visited: set[str] = set()
         while queue:
@@ -685,6 +713,10 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                 if asset_container:
                     queue.append(asset_container)
             self.scene.cleanup_container(current)
+            if self.settings.get_import_with_materials():
+                objects = cast(List[JbObjectT], self.scene.walk([current]))
+                assets.extend(self._collect_assets(objects))
+        return assets
 
     def _resolve_asset(self, name: str, search: bool=True) -> AssetModel | None:
         """Resolve an asset by bundled name or by search, caching misses too.
@@ -692,20 +724,25 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         A name without the bundle marker is looked up by search only when *search*
         allows it, so the name of a geometry group stays a name, not an asset.
         """
-        if name in self._asset_cache:
-            return self._asset_cache[name]
+        if name in self._cached_assets:
+            return self._cached_assets[name]
         query = AssetModel.from_string(name)
+        if query is None and (not search):
+            return None
         asset = self.api.get_asset(query) if query else None
         if asset is None and (search or query):
             asset = self.api.get_asset_by_search(name)
-        self._asset_cache[name] = asset
+        self._cached_assets[name] = asset
         return asset
 
     def _resolve_placeholder(self, obj: JbObjectT, container: JbContainerT, asset_model: AssetModel) -> JbContainerT | None:
+        files = [file for file in asset_model.files if file.bridge_type == 'model']
+        if not files:
+            return None
         asset_container = self.scene.get_container(asset_model)
         created = False
         if not asset_container:
-            for file in asset_model.files:
+            for file in files:
                 asset_container = self.scene.create_container(asset_model, file)
                 if self.scene.get_container(asset_model) is None:
                     self.scene.import_with_temp(cast(str, file.filepath), asset_container)
@@ -799,7 +836,7 @@ JbObject: TypeAlias = Usd.Prim
 JbContainer: TypeAlias = Usd.Stage
 JbSource: TypeAlias = hou.OpNode
 JbMatrix: TypeAlias = hou.Matrix4
-JbMaterial: TypeAlias = hou.OpNode
+JbMaterial: TypeAlias = UsdShade.Material
 JbData: TypeAlias = JbContainer | JbObject | JbMaterial
 JbSceneBase: TypeAlias = JbSceneABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
 JbAssetImporterBase: TypeAlias = JbAssetImporterABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
@@ -812,6 +849,9 @@ CONVERTED_EXTENSIONS = ('.fbx', '.abc')
 MODEL_EXTENSIONS = CONVERTED_EXTENSIONS + USD_EXTENSIONS
 GEOMETRY_PRIM = 'geometry'
 GEOMETRY_FILE = 'geo.usdc'
+MATERIALS_PRIM = 'materials'
+MATERIALS_FILE = 'mtl.usd'
+ASSET_FIELDS = ('vaultName', 'packName', 'assetName', 'assetType')
 INSTANCES_PRIM = 'instances'
 ASSETS_PRIM = 'assets'
 ASSETS_PARM = 'assets'
@@ -860,6 +900,17 @@ class JbSettings(JbSettingsBase):
         """Reserved by the common DCC interface."""
         self.logger.warning('Houdini JbSettings.get_export_format is not implemented.')
 
+    def get_import_with_materials(self) -> bool:
+        """Whether geometry import also imports materials, disabled by default."""
+        parm = self.source.parm('import_with_materials')
+        return bool(parm.eval()) if parm is not None else False
+
+    def set_import_with_materials(self, enabled: bool) -> None:
+        """Store the material import toggle on the HDA."""
+        parm = self.source.parm('import_with_materials')
+        if parm is not None:
+            parm.set(enabled)
+
     def load_solo(self) -> list[list]:
         """Reserved by the common DCC interface."""
         self.logger.warning('Houdini JbSettings.load_solo is not implemented.')
@@ -869,28 +920,120 @@ class JbSettings(JbSettingsBase):
         """Reserved by the common DCC interface."""
         self.logger.warning('Houdini JbSettings.save_solo is not implemented.')
 
-# --- jiko_bridge_houdini.materials.jb_material_importer ---
+# --- jiko_bridge_houdini.materials.jb_base_node_material ---
 
-# Deferred Houdini features implementing the shared contract.
+# MaterialX graphs authored directly in USD, without Houdini operator nodes.
 
-class JbMaterialImporter(JbMaterialImporterBase):
-    """Placeholder until this feature is implemented for Houdini."""
+class JbBaseNodeMaterial:
+    """The same channel interface as the Cinema 4D and Blender graph builders."""
 
-    def __init__(self, source: JbSource):
-        self.source = source
-        self.logger = get_logger('jiko_bridge_houdini.materials.jb_material_importer')
+    def __init__(self):
+        self._mat = UsdShade.Material()
 
-    def get_material_name(self, _material):
-        """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbMaterialImporter.get_material_name is not implemented.')
+    def _wire_channel(self, channel: str, path: str) -> None:
+        method = getattr(self, f'_wire_{channel}', None)
+        if method is not None:
+            method(path)
 
-    def set_material_name(self, _material, _name):
-        """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbMaterialImporter.set_material_name is not implemented.')
+    def apply_channel(self, material: UsdShade.Material, channel: str, path: str) -> None:
+        """Add or update a texture channel in the material's USD stage."""
+        self._mat = material
+        self._wire_channel(channel, path)
 
-    def import_material(self, _asset, _file):
-        """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbMaterialImporter.import_material is not implemented.')
+    def _make_shader(self, name: str, identifier: str, output_type: Sdf.ValueTypeName) -> UsdShade.Shader:
+        """Define a shader prim at a stable path so reimport updates it in place."""
+        shader = UsdShade.Shader.Define(self._mat.GetPrim().GetStage(), self._mat.GetPath().AppendChild(name))
+        shader.CreateIdAttr(identifier)
+        shader.CreateOutput('out', output_type)
+        return shader
+
+# --- jiko_bridge_houdini.materials.jb_standard_node_material ---
+
+# MaterialX Standard Surface implementation of the shared texture channels.
+
+class JbStandardNodeMaterial(JbBaseNodeMaterial):
+    """Author MaterialX shader prims, inputs and connections directly in USD."""
+
+    @property
+    def _bsdf(self) -> UsdShade.Shader:
+        bsdf = self._make_shader('standard_surface', 'ND_standard_surface_surfaceshader', Sdf.ValueTypeNames.Token)
+        self._mat.CreateSurfaceOutput('mtlx').ConnectToSource(bsdf.GetOutput('out'))
+        return bsdf
+
+    def _make_texture_node(self, channel: str, path: str, color_space: str='srgb_texture') -> UsdShade.Shader:
+        if channel == 'normal':
+            data_type, usd_type = ('vector3', Sdf.ValueTypeNames.Vector3f)
+        elif channel in ('basecolor', 'emissive', 'opacity'):
+            data_type, usd_type = ('color3', Sdf.ValueTypeNames.Color3f)
+        else:
+            data_type, usd_type = ('float', Sdf.ValueTypeNames.Float)
+        texture = self._make_shader(channel, f'ND_image_{data_type}', usd_type)
+        filename = texture.CreateInput('file', Sdf.ValueTypeNames.Asset)
+        filename.Set(Sdf.AssetPath(path))
+        filename.GetAttr().SetColorSpace(color_space)
+        texcoord = self._make_shader('texcoord', 'ND_texcoord_vector2', Sdf.ValueTypeNames.Float2)
+        texcoord.CreateInput('index', Sdf.ValueTypeNames.Int).Set(0)
+        texture.CreateInput('texcoord', Sdf.ValueTypeNames.Float2).ConnectToSource(texcoord.GetOutput('out'))
+        return texture
+
+    def _wire_basecolor(self, path: str) -> None:
+        texture = self._make_texture_node('basecolor', path)
+        self._bsdf.CreateInput('base_color', Sdf.ValueTypeNames.Color3f).ConnectToSource(texture.GetOutput('out'))
+        self._connect_ao()
+
+    def _wire_metallic(self, path: str) -> None:
+        texture = self._make_texture_node('metallic', path, 'raw')
+        self._bsdf.CreateInput('metalness', Sdf.ValueTypeNames.Float).ConnectToSource(texture.GetOutput('out'))
+
+    def _wire_roughness(self, path: str) -> None:
+        texture = self._make_texture_node('roughness', path, 'raw')
+        self._bsdf.CreateInput('specular_roughness', Sdf.ValueTypeNames.Float).ConnectToSource(texture.GetOutput('out'))
+
+    def _wire_normal(self, path: str) -> None:
+        texture = self._make_texture_node('normal', path, 'raw')
+        normal = self._make_shader('normal_map', 'ND_normalmap', Sdf.ValueTypeNames.Vector3f)
+        normal.CreateInput('in', Sdf.ValueTypeNames.Vector3f).ConnectToSource(texture.GetOutput('out'))
+        self._bsdf.CreateInput('normal', Sdf.ValueTypeNames.Vector3f).ConnectToSource(normal.GetOutput('out'))
+
+    def _wire_emissive(self, path: str) -> None:
+        texture = self._make_texture_node('emissive', path)
+        bsdf = self._bsdf
+        bsdf.CreateInput('emission', Sdf.ValueTypeNames.Float).Set(1.0)
+        bsdf.CreateInput('emission_color', Sdf.ValueTypeNames.Color3f).ConnectToSource(texture.GetOutput('out'))
+
+    def _wire_opacity(self, path: str) -> None:
+        texture = self._make_texture_node('opacity', path, 'raw')
+        self._bsdf.CreateInput('opacity', Sdf.ValueTypeNames.Color3f).ConnectToSource(texture.GetOutput('out'))
+
+    def _wire_height(self, path: str) -> None:
+        texture = self._make_texture_node('height', path, 'raw')
+        offset = self._make_shader('height_offset', 'ND_subtract_float', Sdf.ValueTypeNames.Float)
+        offset.CreateInput('in1', Sdf.ValueTypeNames.Float).ConnectToSource(texture.GetOutput('out'))
+        offset.CreateInput('in2', Sdf.ValueTypeNames.Float).Set(0.5)
+        displacement = self._make_shader('displacement', 'ND_displacement_float', Sdf.ValueTypeNames.Token)
+        displacement.CreateInput('displacement', Sdf.ValueTypeNames.Float).ConnectToSource(offset.GetOutput('out'))
+        self._mat.CreateDisplacementOutput('mtlx').ConnectToSource(displacement.GetOutput('out'))
+        self._mat.CreateSurfaceOutput('mtlx').ConnectToSource(self._bsdf.GetOutput('out'))
+
+    def _wire_ao(self, path: str) -> None:
+        self._make_texture_node('ao', path, 'raw')
+        self._connect_ao()
+
+    def _connect_ao(self) -> None:
+        """Multiply base color by AO regardless of the order the files arrive in."""
+        stage = self._mat.GetPrim().GetStage()
+        ao = UsdShade.Shader.Get(stage, self._mat.GetPath().AppendChild('ao'))
+        if not ao:
+            return
+        base = UsdShade.Shader.Get(stage, self._mat.GetPath().AppendChild('basecolor'))
+        multiply = self._make_shader('ao_mix', 'ND_multiply_color3FA', Sdf.ValueTypeNames.Color3f)
+        color = multiply.CreateInput('in1', Sdf.ValueTypeNames.Color3f)
+        if base:
+            color.ConnectToSource(base.GetOutput('out'))
+        else:
+            color.Set(Gf.Vec3f(0.8))
+        multiply.CreateInput('in2', Sdf.ValueTypeNames.Float).ConnectToSource(ao.GetOutput('out'))
+        self._bsdf.CreateInput('base_color', Sdf.ValueTypeNames.Color3f).ConnectToSource(multiply.GetOutput('out'))
 
 # --- jiko_bridge_houdini.utils.jb_utils_params ---
 
@@ -999,6 +1142,11 @@ class JbSceneObjects(JbSceneBase):
         if not layer.Save():
             raise hou.NodeError(f'Cannot save asset layer: {layer.identifier}')
 
+    def _save_layers(self) -> None:
+        """Write all opened asset layers, including geometry and material layers."""
+        for container in self._containers.values():
+            self._save_container(container)
+
     @staticmethod
     def _set_layer_metrics(layer: Sdf.Layer) -> None:
         """Set the stage metrics Houdini expects on a layer it authors."""
@@ -1065,9 +1213,45 @@ class JbSceneObjects(JbSceneBase):
                 prim.SetInstanceable(False)
         container.OverridePrim(obj.GetPath()).SetActive(False)
 
-    def get_materials_from_objects(self, objects):
-        """Houdini selects materials by node, not by container contents."""
-        return []
+    def get_materials_from_objects(self, objects) -> list[JbMaterial]:
+        """Read USD bindings and material names retained by the FBX conversion."""
+        materials: dict[tuple[str, str], JbMaterial] = {}
+        for obj in objects:
+            if not isinstance(obj, Usd.Prim) or not obj:
+                continue
+            if not (obj.IsA('Mesh') or obj.IsA('Subset')):
+                continue
+            stage = obj.GetStage()
+            material, _ = UsdShade.MaterialBindingAPI(obj).ComputeBoundMaterial()
+            if not material:
+                material = self._material_from_primvar(obj)
+            if not material:
+                continue
+            identifier = stage.GetRootLayer().identifier
+            materials[identifier, str(material.GetPath())] = material
+        return list(materials.values())
+
+    def _material_from_primvar(self, obj: Usd.Prim) -> JbMaterial:
+        """Expose a single SOP material path as a USD material for the shared lookup."""
+        for attribute in ('primvars:shop_materialpath', 'shop_materialpath'):
+            value = obj.GetAttribute(attribute).Get()
+            if value is None:
+                continue
+            values = [value] if isinstance(value, str) else list(value)
+            names = {str(item).rsplit('/', 1)[-1] for item in values if item}
+            if len(names) != 1:
+                continue
+            name = names.pop()
+            stage = obj.GetStage()
+            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
+            UsdGeom.Scope.Define(stage, scope)
+            path = scope.AppendChild(Tf.MakeValidIdentifier(f'source_{name}'))
+            material = UsdShade.Material.Get(stage, path)
+            if not material:
+                material = UsdShade.Material.Define(stage, path)
+                material.GetPrim().SetMetadata('displayName', name)
+            return material
+        return UsdShade.Material()
 
     def move_objects_to_container(self, _objects: list[JbObject], _container: JbContainer) -> None:
         """Houdini places its objects by prim path instead of re-parenting them."""
@@ -1077,18 +1261,61 @@ class JbSceneObjects(JbSceneBase):
         """Every prim of a layer is authored in order, so there is no depth to sort by."""
         return 0
 
-    def merge_duplicates_materials(self, _material: JbMaterial) -> None:
-        """Houdini material de-duplication is not implemented."""
-        self.logger.warning('Houdini material merge is not implemented.')
-
 # --- jiko_bridge_houdini.scene.jb_scene_container ---
 
 # Asset containers and their metadata in USD and on the HDA.
 
-ASSET_FIELDS = ('vaultName', 'packName', 'assetName', 'assetType')
-
 class JbSceneContainer(JbSceneObjects):
     """Houdini implementation of asset container operations."""
+
+    def merge_duplicates_materials(self, material: JbMaterial) -> None:
+        """Compose the unique material path and bind it to the asset's geometry."""
+        asset = self.get_asset_data_from_container(material.GetPrim().GetStage())
+        if asset is None:
+            return
+        container = self.asset_stage(asset)
+        composed = UsdShade.Material.Get(container, material.GetPath())
+        if self._has_models(container):
+            geometry = container.GetPrimAtPath(self.geometry_path(self.container_root(container)))
+            UsdShade.MaterialBindingAPI.Apply(geometry).Bind(composed)
+        self._bind_imported_material(material)
+        self._save_layers()
+
+    def _bind_imported_material(self, material: JbMaterial) -> None:
+        """Reference the cached graph into models that used this material name."""
+        prim = material.GetPrim()
+        name = str(prim.GetMetadata('displayName') or prim.GetName())
+        source_file = prim.GetStage().GetRootLayer().identifier
+        for obj in self.walk(list(self._containers.values())):
+            if not isinstance(obj, Usd.Prim) or not obj:
+                continue
+            if not (obj.IsA('Mesh') or obj.IsA('Subset')):
+                continue
+            original, _ = UsdShade.MaterialBindingAPI(obj).ComputeBoundMaterial()
+            if not original:
+                original = self._material_from_primvar(obj)
+            if not original:
+                continue
+            original_name = str(original.GetPrim().GetMetadata('displayName') or original.GetPrim().GetName())
+            if re.sub('\\.\\d+$', '', original_name) != name:
+                continue
+            stage = obj.GetStage()
+            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
+            UsdGeom.Scope.Define(stage, scope)
+            target = UsdShade.Material.Define(stage, scope.AppendChild(Tf.MakeValidIdentifier(name)))
+            if target.GetPath() == material.GetPath() and any((layer.identifier == source_file for layer in stage.GetUsedLayers())):
+                continue
+            try:
+                reference = os.path.relpath(source_file, os.path.dirname(stage.GetRootLayer().identifier))
+            except ValueError:
+                reference = source_file
+            target.GetPrim().GetReferences().AddReference(reference.replace('\\', '/'), prim.GetPath())
+            path = obj.GetPath()
+            for prefix in path.GetPrefixes():
+                ancestor = stage.GetPrimAtPath(prefix)
+                if ancestor and ancestor.IsInstance():
+                    ancestor.SetInstanceable(False)
+            UsdShade.MaterialBindingAPI.Apply(stage.GetPrimAtPath(path)).Bind(target)
 
     @staticmethod
     def asset_fields(asset: Mapping[str, Any]) -> dict[str, str]:
@@ -1130,12 +1357,12 @@ class JbSceneContainer(JbSceneObjects):
         path = asset_cache_file(self.node, asset)
         if self.settings.override or not path or (not os.path.isfile(path)):
             return None
-        container = self._container_stage(asset)
+        container = self.asset_stage(asset)
         return container if self._has_models(container) else None
 
     def create_container(self, asset, file=None) -> JbContainer:
         store_asset(self.node, asset)
-        container = self._container_stage(asset)
+        container = self.asset_stage(asset)
         self.set_asset_data(container, asset, file)
         return container
 
@@ -1205,15 +1432,20 @@ class JbSceneContainer(JbSceneObjects):
         prim = container.GetPrimAtPath(geometry)
         return bool(prim) and bool(prim.GetChildren())
 
-    def _container_stage(self, asset: AssetModel) -> JbContainer:
-        """The stage of the cache layer of an asset, its root prim authored.
+    def asset_stage(self, asset: AssetModel, filename: str | None=None) -> JbContainer:
+        """Open an asset layer through the shared cache and initialise its root.
 
-        The layer file is created when absent, and cleared when the import is
-        overriding or when nothing was ever written into it.
+        A filename selects a sibling layer, such as mtl.usd, and composes it
+        into the main asset layer. Override clears each layer once per import.
         """
         path = asset_cache_file(self.node, asset)
         if path is None:
+            store_asset(self.node, asset)
+            path = asset_cache_file(self.node, asset)
+        if not path:
             raise hou.NodeError(f'The asset has no cache file: {asset.asset_name!r}')
+        if filename is not None:
+            path = os.path.join(os.path.dirname(path), filename).replace('\\', '/')
         container = self._containers.get(path)
         if container is None:
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1230,6 +1462,11 @@ class JbSceneContainer(JbSceneObjects):
         prim = self._ensure_prim(container, self.asset_root(asset))
         if container.GetDefaultPrim() != prim:
             container.SetDefaultPrim(prim)
+        self.set_asset_data(container, asset)
+        if filename is not None:
+            layer = self.asset_stage(asset).GetRootLayer()
+            if filename not in layer.subLayerPaths:
+                layer.subLayerPaths.append(filename)
         return container
 
 # --- jiko_bridge_houdini.scene.jb_scene_instance ---
@@ -1274,7 +1511,7 @@ class JbSceneInstance(JbSceneContainer):
 
     def get_names_from_placeholder(self, obj) -> list[str]:
         """The asset names a placeholder asks for; a container asks for nothing."""
-        if not isinstance(obj, Usd.Prim) or not obj.IsA(UsdGeom.Mesh):
+        if not isinstance(obj, Usd.Prim) or not obj.IsA('Mesh'):
             return []
         time = Usd.TimeCode.Default()
         points = UsdGeom.Mesh(obj).GetPointsAttr().Get(time)
@@ -1286,7 +1523,7 @@ class JbSceneInstance(JbSceneContainer):
             name = value.rsplit('/', 1)[-1]
             if name and name not in names:
                 names.append(name)
-        candidates = [obj] + [child for child in obj.GetChildren() if child.IsA(UsdGeom.Subset)]
+        candidates = [obj] + [child for child in obj.GetChildren() if child.IsA('Subset')]
         for candidate in candidates:
             material, _ = UsdShade.MaterialBindingAPI(candidate).ComputeBoundMaterial()
             if material:
@@ -1334,33 +1571,20 @@ class JbSceneInstance(JbSceneContainer):
 class JbSceneTemp(JbSceneInstance):
     """Houdini implementation of temp operations."""
     _temp: Optional[Usd.Stage]
-    _temp_reference: bool
-    _temp_locked: list[str]
+    _temp_layer: Optional[str]
 
     @contextmanager
     def temp_source(self, debug: bool=False) -> Generator[Usd.Stage, None, None]:
         """Swap in the isolated in-memory stage one model file is converted in."""
-        previous = (self._temp, self._temp_reference, self._temp_locked)
-        locked: list[str] = []
         self._temp = Usd.Stage.CreateInMemory()
-        self._temp_reference = False
-        self._temp_locked = locked
+        self._temp_layer = None
         try:
             yield self._temp
         finally:
-            self._temp, self._temp_reference, self._temp_locked = previous
-            if not debug:
-                for layer_id in locked:
-                    hou.lop.removeLockedGeometry(layer_id)
-
-    def _copy_source(self, src: Usd.Stage, dst: JbContainer, source: str) -> None:
-        """Author the temp scene into the container as references to USD files on disk."""
-        parent = self.geometry_path(self.container_root(dst))
-        self._ensure_prim(dst, parent)
-        if self._temp_reference:
-            self._reference_source(dst, parent, source)
-        else:
-            self._reference_source(dst, parent, self._save_geometry(src, dst))
+            if not debug and self._temp_layer:
+                hou.lop.removeLockedGeometry(self._temp_layer)
+            self._temp = None
+            self._temp_layer = None
 
     def _save_geometry(self, converted: Usd.Stage, container: JbContainer) -> str:
         """Write the converted geometry as one usdc next to the layer of its container."""
@@ -1371,15 +1595,17 @@ class JbSceneTemp(JbSceneInstance):
             raise hou.NodeError(f'Cannot write asset geometry: {path}')
         return path
 
-    def _reference_source(self, stage: Usd.Stage, path: str, source: str) -> None:
-        """Keep the original USD file on disk; author replacements as opinions."""
+    def _reference_source(self, container: JbContainer, source: str) -> None:
+        """Keep one USD file on disk as the geometry of a container."""
+        parent = self.geometry_path(self.container_root(container))
+        self._ensure_prim(container, parent)
         original = Usd.Stage.Open(source)
         if original is None:
             raise hou.NodeError(f'Cannot open USD source: {source}')
         for root in original.GetPseudoRoot().GetChildren():
             if root.GetName() == 'HoudiniLayerInfo':
                 continue
-            prim = stage.DefinePrim(f'{path}/{root.GetName()}')
+            prim = container.DefinePrim(f'{parent}/{root.GetName()}')
             prim.GetReferences().AddReference(source, root.GetPath())
 
 # --- jiko_bridge_houdini.utils.jb_utils_fbx ---
@@ -1476,26 +1702,22 @@ class JbSceneFile(JbSceneTemp):
     """Houdini implementation of file operations."""
 
     def import_file(self, file_path: str) -> bool:
-        """Import one model file into the scene the import is running in."""
+        """Convert one model file into the temporary scene of the running import."""
         stage = self._temp
         if stage is None:
             raise hou.NodeError('A model import needs a temporary scene.')
         source = source_path(file_path)
         suffix = Path(source).suffix.lower()
-        if suffix not in MODEL_EXTENSIONS:
-            self.message(f"Cannot import {source}: {suffix or 'no extension'} is not a model format")
+        if suffix not in CONVERTED_EXTENSIONS:
+            self.message(f"Cannot import {source}: {suffix or 'no extension'} is not a convertible format")
             return False
-        if suffix in USD_EXTENSIONS:
-            self._temp_reference = True
-            stage.GetRootLayer().subLayerPaths.append(source)
-            return True
         geometry = hou.Geometry()
         geometry.loadFromFile(source)
         units = self._file_units(source, suffix)
         if units != 1.0:
             geometry.transform(hou.hmath.buildScale(units, units, units))
         layer_id = hou.lop.addLockedGeometry(self.prim_name(source), geometry)
-        self._temp_locked.append(layer_id)
+        self._temp_layer = layer_id
         stage.GetRootLayer().subLayerPaths.append(layer_id)
         self._scale_translations(stage, units)
         return True
@@ -1546,18 +1768,12 @@ class JbScene(JbSceneFile):
         self.settings = JbSettings(source)
         self._containers = {}
         self._temp = None
-        self._temp_reference = False
-        self._temp_locked = []
+        self._temp_layer = None
         self.messages.clear()
 
     def finish_asset(self, _container: JbContainer) -> None:
         """Write the layers of one finished asset, and of the assets it pulled in."""
         self._save_layers()
-
-    def _save_layers(self) -> None:
-        """Write every container the import opened; unchanged layers are skipped."""
-        for container in self._containers.values():
-            self._save_container(container)
 
     @property
     def source(self) -> JbSource:
@@ -1565,13 +1781,17 @@ class JbScene(JbSceneFile):
         return self.node
 
     def import_with_temp(self, file_path: str, target: JbContainer) -> None:
-        """Import one model file in an isolated scene, then author it into the container."""
-        with self.temp_source(debug=False) as tmp_stage:
-            if not self.import_file(file_path):
-                self.logger.warning('No objects imported for file: %s', file_path)
-                return
-            source = source_path(file_path)
-            self._copy_source(tmp_stage, target, source)
+        """Import one model file, then author it into the container as a reference."""
+        source = source_path(file_path)
+        if Path(source).suffix.lower() in USD_EXTENSIONS:
+            path = source
+        else:
+            with self.temp_source(debug=False) as stage:
+                if not self.import_file(file_path):
+                    self.logger.warning('No objects imported for file: %s', file_path)
+                    return
+                path = self._save_geometry(stage, target)
+        self._reference_source(target, path)
 
     def export_with_temp(self, _src, _ext):
         """Houdini has no asset export yet."""
@@ -1581,6 +1801,52 @@ class JbScene(JbSceneFile):
         """Path of the current hip file."""
         return hou.hipFile.path()
 
+# --- jiko_bridge_houdini.materials.jb_material_importer ---
+
+# Import texture channels into a per-asset MaterialX USD layer.
+
+material_import_logger = get_logger('jiko_bridge_houdini.materials.jb_material_importer')
+
+class JbMaterialImporter(JbMaterialImporterBase):
+    """Use USD shader prims instead of constructing a Houdini node network."""
+
+    def __init__(self, source: JbSource, scene: JbScene | None=None):
+        self.source = source
+        self.scene = scene if scene is not None else JbScene(source)
+        self._standard = JbStandardNodeMaterial()
+
+    def get_material_name(self, material: JbMaterial) -> str | None:
+        """Return the original name, preserving spaces and non-ASCII characters."""
+        if not material:
+            return None
+        prim = material.GetPrim()
+        return str(prim.GetMetadata('displayName') or prim.GetName())
+
+    def set_material_name(self, material: JbMaterial, name: str) -> None:
+        """Update the display name while keeping paths and bindings stable."""
+        if material:
+            material.GetPrim().SetMetadata('displayName', name)
+            self.scene.finish_asset(material.GetPrim().GetStage())
+
+    def import_material(self, asset: AssetModel, file: AssetFile) -> JbMaterial | None:
+        """Add one texture channel and save it in mtl.usd next to the asset layer."""
+        if not file.asset_type or not file.filepath:
+            material_import_logger.error('Material file is missing type or path')
+            return None
+        channel = file.asset_type.lower()
+        if not callable(getattr(self._standard, f'_wire_{channel}', None)):
+            material_import_logger.warning('Unsupported material channel: %s', channel)
+            return None
+        stage = self.scene.asset_stage(asset, MATERIALS_FILE)
+        name = f'{asset.pack_name}__{asset.asset_name}'
+        scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
+        UsdGeom.Scope.Define(stage, scope)
+        material = UsdShade.Material.Define(stage, scope.AppendChild(Tf.MakeValidIdentifier(name)))
+        material.GetPrim().SetMetadata('displayName', name)
+        self._standard.apply_channel(material, channel, source_path(file.filepath))
+        self.scene.finish_asset(stage)
+        return material
+
 # --- jiko_bridge_houdini.jb_commands ---
 
 # Commands of the Houdini plugin: the shared workflows bound to this node.
@@ -1589,6 +1855,7 @@ class JbAssetImporter(JbAssetImporterBase):
     """Handles importing assets from Jiko Bridge into the node."""
     scene_class = JbScene
     materials_class = JbMaterialImporter
+    settings_class = JbSettings
 
 class JbAssetExporter(JbAssetExporterBase):
     """Placeholder until this feature is implemented for Houdini."""

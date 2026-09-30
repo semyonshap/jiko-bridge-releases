@@ -1,7 +1,7 @@
-from .jb_base_node_material import JBBaseNodeMaterial
-from .jb_standard_material import JBStandardMaterial
+from .jb_base_node_material import JbBaseNodeMaterial
+from .jb_standard_node_material import JbStandardNodeMaterial
 
 __all__ = [
-    "JBBaseNodeMaterial",
-    "JBStandardMaterial",
+    "JbBaseNodeMaterial",
+    "JbStandardNodeMaterial",
 ]

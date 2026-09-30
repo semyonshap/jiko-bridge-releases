@@ -30,6 +30,14 @@ class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
         """Return the current export format (e.g. 'fbx', 'abc')."""
 
     @abstractmethod
+    def get_import_with_materials(self) -> bool:
+        """Whether model import also resolves and imports the objects' materials."""
+
+    @abstractmethod
+    def set_import_with_materials(self, enabled: bool) -> None:
+        """Store whether model import also imports materials."""
+
+    @abstractmethod
     def load_solo(self) -> list[list[JbContainerT]]:
         """Return the stored solo selections, newest first."""
 
@@ -291,7 +299,7 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
     """Abstract base class for Material Importers."""
 
     @abstractmethod
-    def __init__(self, source: JbSourceT) -> None: ...
+    def __init__(self, source: JbSourceT, scene: JbSceneABC | None = None) -> None: ...
 
     @abstractmethod
     def get_material_name(self, material: JbMaterialT) -> str | None:

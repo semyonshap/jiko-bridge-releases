@@ -8,11 +8,11 @@ COL_WIDTH = 300
 ROW_HEIGHT = 320
 
 
-class JBBaseNodeMaterial:
+class JbBaseNodeMaterial:
     """Base node material for Blender node graphs."""
 
-    def __init__(self, material: bpy.types.Material):
-        self._mat = material
+    def __init__(self):
+        self._mat = None
 
     @property
     def _nodes(self):
@@ -27,8 +27,10 @@ class JBBaseNodeMaterial:
         if method is not None:
             method(path)
 
-    def apply_channel(self, channel: str, path: str) -> None:
+    def apply_channel(self, material: bpy.types.Material, channel: str, path: str) -> None:
         """Apply a texture channel to the material."""
+        self._mat = material
+        material.use_nodes = True
         self._wire_channel(channel, path)
         self.clear_orphans()
         self.auto_layout()

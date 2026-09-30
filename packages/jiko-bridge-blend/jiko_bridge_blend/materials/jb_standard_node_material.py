@@ -1,7 +1,7 @@
 import bpy
 from jiko_bridge_client import get_logger
 
-from .jb_base_node_material import JBBaseNodeMaterial
+from .jb_base_node_material import JbBaseNodeMaterial
 
 standard_material_logger = get_logger(__name__)
 
@@ -14,7 +14,7 @@ NODE_BSDF_NAME = "Principled BSDF"
 NODE_TEX_IMAGE = "ShaderNodeTexImage"
 
 
-class JBStandardMaterial(JBBaseNodeMaterial):
+class JbStandardNodeMaterial(JbBaseNodeMaterial):
     """Principled BSDF node material for Blender."""
 
     @property

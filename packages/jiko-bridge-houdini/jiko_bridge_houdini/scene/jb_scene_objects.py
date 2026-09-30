@@ -5,6 +5,7 @@ from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import (
     GEOMETRY_PRIM,
+    MATERIALS_PRIM,
     JbContainer,
     JbData,
     JbMaterial,
@@ -12,7 +13,7 @@ from jiko_bridge_houdini.jb_types import (
     JbSceneBase,
 )
 from jiko_bridge_houdini.utils.jb_utils_params import node_assets
-from pxr import Sdf, Usd, UsdGeom
+from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
 
 
 class JbSceneObjects(JbSceneBase):
@@ -38,6 +39,11 @@ class JbSceneObjects(JbSceneBase):
             return
         if not layer.Save():
             raise hou.NodeError(f"Cannot save asset layer: {layer.identifier}")
+
+    def _save_layers(self) -> None:
+        """Write all opened asset layers, including geometry and material layers."""
+        for container in self._containers.values():
+            self._save_container(container)
 
     @staticmethod
     def _set_layer_metrics(layer: Sdf.Layer) -> None:
@@ -106,9 +112,45 @@ class JbSceneObjects(JbSceneBase):
                 prim.SetInstanceable(False)
         container.OverridePrim(obj.GetPath()).SetActive(False)
 
-    def get_materials_from_objects(self, objects):
-        """Houdini selects materials by node, not by container contents."""
-        return []
+    def get_materials_from_objects(self, objects) -> list[JbMaterial]:
+        """Read USD bindings and material names retained by the FBX conversion."""
+        materials: dict[tuple[str, str], JbMaterial] = {}
+        for obj in objects:
+            if not isinstance(obj, Usd.Prim) or not obj:
+                continue
+            if not (obj.IsA("Mesh") or obj.IsA("Subset")):
+                continue
+            stage = obj.GetStage()
+            material, _ = UsdShade.MaterialBindingAPI(obj).ComputeBoundMaterial()
+            if not material:
+                material = self._material_from_primvar(obj)
+            if not material:
+                continue
+            identifier = stage.GetRootLayer().identifier
+            materials[(identifier, str(material.GetPath()))] = material
+        return list(materials.values())
+
+    def _material_from_primvar(self, obj: Usd.Prim) -> JbMaterial:
+        """Expose a single SOP material path as a USD material for the shared lookup."""
+        for attribute in ("primvars:shop_materialpath", "shop_materialpath"):
+            value = obj.GetAttribute(attribute).Get()
+            if value is None:
+                continue
+            values = [value] if isinstance(value, str) else list(value)
+            names = {str(item).rsplit("/", 1)[-1] for item in values if item}
+            if len(names) != 1:
+                continue
+            name = names.pop()
+            stage = obj.GetStage()
+            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
+            UsdGeom.Scope.Define(stage, scope)
+            path = scope.AppendChild(Tf.MakeValidIdentifier(f"source_{name}"))
+            material = UsdShade.Material.Get(stage, path)
+            if not material:
+                material = UsdShade.Material.Define(stage, path)
+                material.GetPrim().SetMetadata("displayName", name)
+            return material
+        return UsdShade.Material()
 
     def move_objects_to_container(self, _objects: list[JbObject], _container: JbContainer) -> None:
         """Houdini places its objects by prim path instead of re-parenting them."""
@@ -117,7 +159,3 @@ class JbSceneObjects(JbSceneBase):
     def get_depth(self, _obj: JbData) -> int:
         """Every prim of a layer is authored in order, so there is no depth to sort by."""
         return 0
-
-    def merge_duplicates_materials(self, _material: JbMaterial) -> None:
-        """Houdini material de-duplication is not implemented."""
-        self.logger.warning("Houdini material merge is not implemented.")

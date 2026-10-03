@@ -6,10 +6,6 @@ PKG_PACKAGE_TARGETS := $(foreach mk,$(wildcard packages/*/package.mk),package-$(
 
 .PHONY: pkg pkg-install pkg-lint pkg-typecheck pkg-package pkg-package-c4d pkg-package-blend pkg-package-houdini $(PKG_PACKAGE_TARGETS)
 
-pkg: ## Lint and typecheck every package in packages/
-	make pkg-lint
-	make pkg-typecheck
-
 pkg-install: ## Install every package in packages/ into the venv (editable)
 	$(PIP) install $(foreach pkg,$(PKG_PATHS),-e $(pkg))
 

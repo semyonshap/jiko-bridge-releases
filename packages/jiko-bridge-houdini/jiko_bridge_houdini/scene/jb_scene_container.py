@@ -1,92 +1,23 @@
 """Asset containers and their metadata in USD and on the HDA."""
 
 import os
-import re
-from typing import Any, Mapping
 
 import hou
 from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_types import (
     ASSET_FIELDS,
     ASSET_KIND,
-    MATERIALS_PRIM,
+    MATERIALS_FILE,
     JbContainer,
-    JbMaterial,
     JbObject,
 )
 from jiko_bridge_houdini.scene.jb_scene_objects import JbSceneObjects
-from jiko_bridge_houdini.utils.jb_utils_params import asset_cache_file, store_asset
-from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
+from jiko_bridge_houdini.utils.jb_utils_params import asset_cache_file
+from pxr import Sdf, Tf, Usd, UsdGeom
 
 
 class JbSceneContainer(JbSceneObjects):
     """Houdini implementation of asset container operations."""
-
-    def merge_duplicates_materials(self, material: JbMaterial) -> None:
-        """Compose the unique material path and bind it to the asset's geometry."""
-        asset = self.get_asset_data_from_container(material.GetPrim().GetStage())
-        if asset is None:
-            return
-        container = self.asset_stage(asset)
-        composed = UsdShade.Material.Get(container, material.GetPath())
-        if self._has_models(container):
-            geometry = container.GetPrimAtPath(self.geometry_path(self.container_root(container)))
-            UsdShade.MaterialBindingAPI.Apply(geometry).Bind(composed)
-        self._bind_imported_material(material)
-        # Material-only imports do not pass through the model's finish_asset hook.
-        self._save_layers()
-
-    def _bind_imported_material(self, material: JbMaterial) -> None:
-        """Reference the cached graph into models that used this material name."""
-        prim = material.GetPrim()
-        name = str(prim.GetMetadata("displayName") or prim.GetName())
-        source_file = prim.GetStage().GetRootLayer().identifier
-        for obj in self.walk(list(self._containers.values())):
-            if not isinstance(obj, Usd.Prim) or not obj:
-                continue
-            if not (obj.IsA("Mesh") or obj.IsA("Subset")):
-                continue
-            original, _ = UsdShade.MaterialBindingAPI(obj).ComputeBoundMaterial()
-            if not original:
-                original = self._material_from_primvar(obj)
-            if not original:
-                continue
-            original_name = str(
-                original.GetPrim().GetMetadata("displayName") or original.GetPrim().GetName()
-            )
-            if re.sub(r"\.\d+$", "", original_name) != name:
-                continue
-            stage = obj.GetStage()
-            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
-            UsdGeom.Scope.Define(stage, scope)
-            target = UsdShade.Material.Define(
-                stage, scope.AppendChild(Tf.MakeValidIdentifier(name))
-            )
-            if target.GetPath() == material.GetPath() and any(
-                layer.identifier == source_file for layer in stage.GetUsedLayers()
-            ):
-                continue
-            try:
-                reference = os.path.relpath(
-                    source_file, os.path.dirname(stage.GetRootLayer().identifier)
-                )
-            except ValueError:  # Cache directories can be on different drives.
-                reference = source_file
-            target.GetPrim().GetReferences().AddReference(
-                reference.replace("\\", "/"), prim.GetPath()
-            )
-            # USD instance proxies must be made editable before authoring a binding.
-            path = obj.GetPath()
-            for prefix in path.GetPrefixes():
-                ancestor = stage.GetPrimAtPath(prefix)
-                if ancestor and ancestor.IsInstance():
-                    ancestor.SetInstanceable(False)
-            UsdShade.MaterialBindingAPI.Apply(stage.GetPrimAtPath(path)).Bind(target)
-
-    @staticmethod
-    def asset_fields(asset: Mapping[str, Any]) -> dict[str, str]:
-        """Identity of an asset as the plain strings a container prim stores."""
-        return {key: str(asset[key]) for key in ASSET_FIELDS if asset.get(key)}
 
     @staticmethod
     def prim_name(source: str) -> str:
@@ -104,7 +35,7 @@ class JbSceneContainer(JbSceneObjects):
         if asset_type:
             fields["assetType"] = asset_type
         prim = self._ensure_prim(container, self.container_root(container))
-        values = self.asset_fields(fields)
+        values = {key: str(fields[key]) for key in ASSET_FIELDS if fields.get(key)}
         if values:
             Usd.ModelAPI(prim).SetKind(ASSET_KIND)
         for key in ASSET_FIELDS:
@@ -127,7 +58,6 @@ class JbSceneContainer(JbSceneObjects):
         return container if self._has_models(container) else None
 
     def create_container(self, asset, file=None) -> JbContainer:
-        store_asset(self.node, asset)
         container = self.asset_stage(asset)
         self.set_asset_data(container, asset, file)
         return container
@@ -213,9 +143,6 @@ class JbSceneContainer(JbSceneObjects):
         into the main asset layer. Override clears each layer once per import.
         """
         path = asset_cache_file(self.node, asset)
-        if path is None:
-            store_asset(self.node, asset)
-            path = asset_cache_file(self.node, asset)
         if not path:
             raise hou.NodeError(f"The asset has no cache file: {asset.asset_name!r}")
         if filename is not None:
@@ -246,3 +173,11 @@ class JbSceneContainer(JbSceneObjects):
             if filename not in layer.subLayerPaths:  # type: ignore[operator]
                 layer.subLayerPaths.append(filename)
         return container
+
+    def material_layer(self, asset: AssetModel) -> str | None:
+        """The material layer of one asset, while the running import holds it open."""
+        path = asset_cache_file(self.node, asset)
+        if not path:
+            return None
+        path = os.path.join(os.path.dirname(path), MATERIALS_FILE).replace("\\", "/")
+        return path if path in self._containers else None

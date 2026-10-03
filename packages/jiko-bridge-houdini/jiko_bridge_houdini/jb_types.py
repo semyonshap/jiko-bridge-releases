@@ -11,13 +11,13 @@ from jiko_bridge_client import (
     JbSceneABC,
     JbSettingsABC,
 )
-from pxr import Usd, UsdShade
+from pxr import Usd
 
 JbObject: TypeAlias = Usd.Prim
 JbContainer: TypeAlias = Usd.Stage
 JbSource: TypeAlias = hou.OpNode
 JbMatrix: TypeAlias = hou.Matrix4
-JbMaterial: TypeAlias = UsdShade.Material
+JbMaterial: TypeAlias = Usd.Prim
 
 JbData: TypeAlias = JbContainer | JbObject | JbMaterial
 
@@ -41,8 +41,10 @@ GEOMETRY_PRIM = "geometry"
 GEOMETRY_FILE = "geo.usdc"
 MATERIALS_PRIM = "materials"
 MATERIALS_FILE = "mtl.usd"
+MATERIAL_PATHS = ("primvars:shop_materialpath", "shop_materialpath")
+SOCKET_TARGETS = "jikoBindingTargets"
 ASSET_FIELDS = ("vaultName", "packName", "assetName", "assetType")
 INSTANCES_PRIM = "instances"
 ASSETS_PRIM = "assets"
-ASSETS_PARM = "assets"
+ASSETS_PARM = "num_assets"
 ASSET_KIND = "component"

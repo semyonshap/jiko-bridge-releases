@@ -32,7 +32,7 @@ class JbSceneInstance(JbSceneContainer):
     def create_placeholder(self, asset_model, transform, source) -> JbObject:
         pack_name = asset_model.pack_name
         asset_name = asset_model.asset_name
-        name = f"{pack_name}__{asset_name}"
+        name = asset_model.scene_key
 
         mesh = bpy.data.meshes.new(name)
         bm = bmesh.new()

@@ -1,11 +1,14 @@
 """Object selection, traversal, copying and transforms."""
 
+import os
+
 import hou
 from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import (
     GEOMETRY_PRIM,
     MATERIALS_PRIM,
+    SOCKET_TARGETS,
     JbContainer,
     JbData,
     JbMaterial,
@@ -13,7 +16,7 @@ from jiko_bridge_houdini.jb_types import (
     JbSceneBase,
 )
 from jiko_bridge_houdini.utils.jb_utils_params import node_assets
-from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
+from pxr import Sdf, Usd, UsdGeom, UsdShade
 
 
 class JbSceneObjects(JbSceneBase):
@@ -53,6 +56,23 @@ class JbSceneObjects(JbSceneBase):
         UsdGeom.SetStageMetersPerUnit(stage, 1.0)
         layer.framesPerSecond = hou.fps()
         layer.timeCodesPerSecond = hou.fps()
+
+    @staticmethod
+    def reference(prim: Usd.Prim, source_file: str, source_path: str) -> None:
+        """Reference one prim of a layer onto a prim of the stage that needs it.
+
+        The path is authored relative to the layer holding the referencing prim,
+        so a cache keeps working when it is moved as a whole. A prim is
+        referenced once, so repeated passes over the same geometry are safe.
+        """
+        if prim.HasAuthoredReferences():
+            return
+        directory = os.path.dirname(prim.GetStage().GetRootLayer().identifier)
+        try:
+            reference = os.path.relpath(source_file, directory)
+        except ValueError:  # Cache directories can be on different drives.
+            reference = source_file
+        prim.GetReferences().AddReference(reference.replace("\\", "/"), source_path)
 
     def set_container_visibility(self, container: JbContainer, visible: bool | None) -> None:
         """Show, hide or release one container in its own layer."""
@@ -112,45 +132,37 @@ class JbSceneObjects(JbSceneBase):
                 prim.SetInstanceable(False)
         container.OverridePrim(obj.GetPath()).SetActive(False)
 
-    def get_materials_from_objects(self, objects) -> list[JbMaterial]:
-        """Read USD bindings and material names retained by the FBX conversion."""
-        materials: dict[tuple[str, str], JbMaterial] = {}
-        for obj in objects:
-            if not isinstance(obj, Usd.Prim) or not obj:
-                continue
-            if not (obj.IsA("Mesh") or obj.IsA("Subset")):
-                continue
-            stage = obj.GetStage()
-            material, _ = UsdShade.MaterialBindingAPI(obj).ComputeBoundMaterial()
-            if not material:
-                material = self._material_from_primvar(obj)
-            if not material:
-                continue
-            identifier = stage.GetRootLayer().identifier
-            materials[(identifier, str(material.GetPath()))] = material
-        return list(materials.values())
+    def rename_prim(self, prim: Usd.Prim, name: str) -> None:
+        """Move the spec of one prim onto a new name in the layer that holds it.
 
-    def _material_from_primvar(self, obj: Usd.Prim) -> JbMaterial:
-        """Expose a single SOP material path as a USD material for the shared lookup."""
-        for attribute in ("primvars:shop_materialpath", "shop_materialpath"):
-            value = obj.GetAttribute(attribute).Get()
-            if value is None:
+        A placeholder is authored in the layer of its own container, so the
+        rename is one spec copy inside that layer, not a composition edit.
+        """
+        if not prim or not prim.IsValid() or prim.GetName() == name:
+            return
+        layer = prim.GetStage().GetRootLayer()
+        path = prim.GetPath()
+        Sdf.CopySpec(layer, path, layer, path.GetParentPath().AppendChild(name))
+        layer.RemovePrim(path)
+
+    def get_materials_from_objects(self, objects) -> list[JbMaterial]:
+        """Read the material placeholders the containers of the given objects hold."""
+        materials: list[JbMaterial] = []
+        for container in self.get_containers_from_objects(objects):
+            root = self.container_root(container)
+            scope = container.GetPrimAtPath(f"{root}/{MATERIALS_PRIM}")
+            if not scope:
                 continue
-            values = [value] if isinstance(value, str) else list(value)
-            names = {str(item).rsplit("/", 1)[-1] for item in values if item}
-            if len(names) != 1:
-                continue
-            name = names.pop()
-            stage = obj.GetStage()
-            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
-            UsdGeom.Scope.Define(stage, scope)
-            path = scope.AppendChild(Tf.MakeValidIdentifier(f"source_{name}"))
-            material = UsdShade.Material.Get(stage, path)
-            if not material:
-                material = UsdShade.Material.Define(stage, path)
-                material.GetPrim().SetMetadata("displayName", name)
-            return material
-        return UsdShade.Material()
+            materials.extend(
+                prim for prim in scope.GetChildren() if prim.HasRelationship(SOCKET_TARGETS)
+            )
+        return materials
+
+    @staticmethod
+    def _subsets(obj: Usd.Prim) -> list[Usd.Prim]:
+        """The material subsets of one mesh, in the order they were authored."""
+        binding = UsdShade.MaterialBindingAPI(obj)
+        return [subset.GetPrim() for subset in binding.GetMaterialBindSubsets()]
 
     def move_objects_to_container(self, _objects: list[JbObject], _container: JbContainer) -> None:
         """Houdini places its objects by prim path instead of re-parenting them."""

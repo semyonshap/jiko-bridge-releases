@@ -19,7 +19,7 @@ material_import_logger = get_logger(__name__)
 class JbMaterialImporter(JbMaterialImporterBase):
     """Material importer that handles different renderers."""
 
-    def __init__(self, source: JbSource, scene=None):
+    def __init__(self, source: JbSource, scene):
         self.scene = scene
         self._redshift = JbRedshiftNodeMaterial()
         self._arnold = JbArnoldNodeMaterial()
@@ -69,7 +69,7 @@ class JbMaterialImporter(JbMaterialImporterBase):
         channel = file.asset_type.lower()
         path = file.filepath
 
-        material_name = f"{asset.pack_name}__{asset.asset_name}"
+        material_name = asset.scene_key
 
         material = self.find_existing(material_name)
         if not material:

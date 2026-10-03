@@ -51,6 +51,15 @@ class AssetModel:
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
 
+    @property
+    def scene_key(self) -> str:
+        """Pack and asset name, the key an asset is known by in the scene."""
+        return f"{self.pack_name}__{self.asset_name}"
+
+    def files_of(self, bridge_type: str) -> List[AssetFile]:
+        """The files of one bridge type, models or materials."""
+        return [file for file in self.files if file.bridge_type == bridge_type]
+
     @classmethod
     def from_string(cls, value: str) -> Optional["AssetModel"]:
         """Parse packName / assetName from a placeholder object/tag name."""

@@ -28,6 +28,8 @@ format:
 	$(PYTHON) -m black plugins packages out
 	$(PYTHON) -m isort plugins packages out
 
+pkg: format pkg-lint pkg-typecheck ## Lint and typecheck every package in packages/
+
 c4d-test:
 	@cls
 	@echo "Running C4D tests..."

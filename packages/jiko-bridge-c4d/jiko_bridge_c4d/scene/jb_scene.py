@@ -3,7 +3,9 @@ from typing import Optional
 
 import c4d
 from jiko_bridge_c4d.jb_types import JbSource
+from jiko_bridge_c4d.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_c4d.scene.jb_scene_file import JbSceneFile
+from jiko_bridge_client import AssetModel
 
 
 class JbScene(JbSceneFile):
@@ -12,12 +14,18 @@ class JbScene(JbSceneFile):
     def __init__(self, source: JbSource):
         super().__init__()
         self._source = source
+        self.materials = JbMaterialImporter(source, self)
 
     @property
     def source(self) -> JbSource:
         if self._source is None:
             self._source = c4d.documents.GetActiveDocument()
         return self._source
+
+    def finish_asset(self, asset: AssetModel) -> None:
+        """Merge the duplicates Cinema 4D makes when one material is imported again."""
+        if asset.files_of("material"):
+            self.merge_duplicates_materials(asset.scene_key)
 
     def import_with_temp(self, file_path, target) -> None:
         with self.temp_source(debug=False) as tmp_doc:

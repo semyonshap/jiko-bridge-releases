@@ -97,11 +97,11 @@ class JbSettingsDialog(c4d.gui.GeDialog):
         self.GroupBorderSpace(10, 10, 10, 10)
 
         self.AddCheckbox(
-            IDC_SETTINGS_IMPORT_WITH_MATERIALS, c4d.BFH_LEFT, name="Import with materials"
+            IDC_SETTINGS_IMPORT_WITH_MATERIALS, c4d.BFH_LEFT, 0, 0, name="Import with materials"
         )
 
-        self.AddStaticText(0, c4d.BFH_LEFT, name="Export Format:")
-        self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT)
+        self.AddStaticText(0, c4d.BFH_LEFT, 0, 0, name="Export Format:")
+        self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT, 0, 0)
         for i, label in enumerate(COMBO_OPTIONS_EXPORT_FORMAT):
             self.AddChild(IDC_SETTINGS_COMBO, i, label)
 

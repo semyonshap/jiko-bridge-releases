@@ -96,10 +96,6 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
     def get_depth(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> int:
         """Return the depth of the given object in the hierarchy."""
 
-    @abstractmethod
-    def merge_duplicates_materials(self, material: JbMaterialT) -> None:
-        """Replace duplicate materials (.001, .002, ...) with the given base material."""
-
     def set_container_visibility(self, container: JbContainerT, visible: bool | None) -> None:
         """Show, hide or release one container; None lets it inherit from its parent.
 
@@ -256,14 +252,10 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
     def import_with_temp(self, file_path: str, target: JbContainerT) -> None:
         """Import a file into an isolated scene, then copy to target collection."""
 
-    def finish_asset(self, container: JbContainerT) -> None:
-        """Persist the work of one asset once it is fully imported.
+    materials: JbMaterialImporterABC[JbSourceT, JbMaterialT]
 
-        Called by the shared import workflow after every file of an asset and
-        its placeholders have been resolved, so a scene can flush what it keeps
-        in memory per asset instead of once per session. The default keeps the
-        scene in memory and does nothing.
-        """
+    def finish_asset(self, asset: AssetModel) -> None:
+        """Persist the work of one asset once it is fully imported."""
 
     _messages: list[str]
 
@@ -299,7 +291,7 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
     """Abstract base class for Material Importers."""
 
     @abstractmethod
-    def __init__(self, source: JbSourceT, scene: JbSceneABC | None = None) -> None: ...
+    def __init__(self, source: JbSourceT, scene: JbSceneABC) -> None: ...
 
     @abstractmethod
     def get_material_name(self, material: JbMaterialT) -> str | None:

@@ -12,7 +12,7 @@ material_import_logger = get_logger(__name__)
 class JbMaterialImporter(JbMaterialImporterBase):
     """Material importer that handles Blender materials."""
 
-    def __init__(self, source, scene=None):
+    def __init__(self, source, scene):
         self.scene = scene
         self.source = source
         self._standard = JbStandardNodeMaterial()
@@ -34,7 +34,7 @@ class JbMaterialImporter(JbMaterialImporterBase):
 
         channel = file.asset_type.lower()
         path = file.filepath
-        material_name = f"{asset.pack_name}__{asset.asset_name}"
+        material_name = asset.scene_key
 
         material = bpy.data.materials.get(material_name)
         if not material:

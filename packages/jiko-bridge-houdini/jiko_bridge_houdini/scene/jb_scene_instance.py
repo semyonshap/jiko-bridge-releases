@@ -4,7 +4,7 @@ from typing import Any, Optional
 import hou
 from jiko_bridge_houdini.jb_types import INSTANCES_PRIM, JbObject
 from jiko_bridge_houdini.scene.jb_scene_container import JbSceneContainer
-from pxr import Gf, Usd, UsdGeom, UsdShade
+from pxr import Gf, Usd, UsdGeom
 
 FBX_TRANSLATION = "primvars:fbx_translation"
 FBX_ROTATION = "primvars:fbx_rotation"
@@ -66,24 +66,9 @@ class JbSceneInstance(JbSceneContainer):
             if name and name not in names:
                 names.append(name)
 
-        candidates = [obj] + [child for child in obj.GetChildren() if child.IsA("Subset")]
-        for candidate in candidates:
-            material, _ = UsdShade.MaterialBindingAPI(candidate).ComputeBoundMaterial()
-            if material:
-                material_prim = material.GetPrim()
-                add(str(material_prim.GetMetadata("displayName") or material_prim.GetName()))
-            # The SOP-to-USD conversion can keep the original material path as a primvar.
-            for attribute in ("primvars:shop_materialpath", "shop_materialpath"):
-                value = candidate.GetAttribute(attribute).Get(time)
-                if isinstance(value, str):
-                    add(value)
-                elif value is not None:
-                    for item in value:
-                        if isinstance(item, str):
-                            add(item)
-            if candidate != obj:
-                add(str(candidate.GetMetadata("displayName") or candidate.GetName()))
-        add(str(obj.GetMetadata("displayName") or obj.GetName()))
+        for subset in self._subsets(obj):
+            add(subset.GetName())
+        add(obj.GetName())
         return names
 
     def create_instance(self, container, asset, parent=None, source=None) -> Optional[JbObject]:

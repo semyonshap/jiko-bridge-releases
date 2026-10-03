@@ -68,7 +68,7 @@ class BaseScene(ABC):
 
     def find_material_by_asset(self, asset: Any) -> Optional[Any]:
         "Find material by asset model"
-        name = f"{asset.pack_name}__{asset.asset_name}"
+        name = asset.scene_key
         return self.find_material_by_name(name)
 
     @abstractmethod

@@ -1,9 +1,11 @@
 from pathlib import Path
 
 import hou
+from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import USD_EXTENSIONS, JbContainer, JbSource
 from jiko_bridge_houdini.jb_utils import source_path
+from jiko_bridge_houdini.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_houdini.scene.jb_scene_file import JbSceneFile
 
 
@@ -13,13 +15,15 @@ class JbScene(JbSceneFile):
     def __init__(self, source: JbSource):
         self.node = source
         self.settings = JbSettings(source)
+        self.materials = JbMaterialImporter(source, self)
         self._containers = {}
         self._temp = None
         self._temp_layer = None
         self.messages.clear()
 
-    def finish_asset(self, _container: JbContainer) -> None:
-        """Write the layers of one finished asset, and of the assets it pulled in."""
+    def finish_asset(self, asset: AssetModel) -> None:
+        """Place the materials of the import, then write every layer it touched."""
+        self.materials.bind_materials(asset)
         self._save_layers()
 
     @property
@@ -38,7 +42,7 @@ class JbScene(JbSceneFile):
                     self.logger.warning("No objects imported for file: %s", file_path)
                     return
                 path = self._save_geometry(stage, target)
-        self._reference_source(target, path)
+        self._reference_geometry(target, path)
 
     def export_with_temp(self, _src, _ext):
         """Houdini has no asset export yet."""

@@ -132,8 +132,13 @@ class JbSceneObjects(JbSceneBase):
         container[c4d.ID_BASEOBJECT_VISIBILITY_EDITOR] = mode
         container[c4d.ID_BASEOBJECT_VISIBILITY_RENDER] = mode
 
-    def merge_duplicates_materials(self, material: c4d.BaseMaterial) -> None:
-        pattern = re.compile(r"^" + re.escape(material.GetName()) + r"\.\d+$")
+    def merge_duplicates_materials(self, name: str) -> None:
+        """Remap the materials Cinema 4D names 'name.1' onto 'name'."""
+        material = self._find_material(name)
+        if material is None:
+            return
+
+        pattern = re.compile(r"^" + re.escape(name) + r"\.\d+$")
 
         duplicates = set()
         mat = self.source.GetFirstMaterial()
@@ -155,3 +160,12 @@ class JbSceneObjects(JbSceneBase):
 
         for dup in duplicates:
             dup.Remove()
+
+    def _find_material(self, name: str) -> Optional[c4d.BaseMaterial]:
+        """The material of the scene under the given name, if it has one."""
+        material = self.source.GetFirstMaterial()
+        while material:
+            if material.GetName() == name:
+                return material
+            material = material.GetNext()
+        return None

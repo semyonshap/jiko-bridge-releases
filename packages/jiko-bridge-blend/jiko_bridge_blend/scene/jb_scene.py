@@ -1,8 +1,10 @@
 from typing import Optional
 
 import bpy
+from jiko_bridge_client import AssetModel
 
 from ..jb_types import JbSource
+from ..materials.jb_material_importer import JbMaterialImporter
 from .jb_scene_temp import JBSceneTemp
 
 
@@ -12,12 +14,18 @@ class JbScene(JBSceneTemp):
     def __init__(self, source: JbSource):
         super().__init__()
         self._source = source
+        self.materials = JbMaterialImporter(source, self)
 
     @property
     def source(self) -> JbSource:
         if self._source is not None:
             return self._source
         return bpy.context
+
+    def finish_asset(self, asset: AssetModel) -> None:
+        """Merge the duplicates Blender makes when one material is imported again."""
+        if asset.files_of("material"):
+            self.merge_duplicates_materials(asset.scene_key)
 
     def import_with_temp(self, file_path, target) -> None:
         with self.temp_source(debug=False) as temp:

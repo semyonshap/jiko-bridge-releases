@@ -8,15 +8,14 @@ from jiko_bridge_houdini.jb_types import (
     JbSource,
 )
 from jiko_bridge_houdini.jb_utils import report
-from jiko_bridge_houdini.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_houdini.scene.jb_scene import JbScene
+from jiko_bridge_houdini.utils.jb_utils_params import add_asset, node_assets
 
 
 class JbAssetImporter(JbAssetImporterBase):
     """Handles importing assets from Jiko Bridge into the node."""
 
     scene_class = JbScene
-    materials_class = JbMaterialImporter
     settings_class = JbSettings
 
 
@@ -67,9 +66,16 @@ class JbCommands:
         self.asset_solo = JbAssetSolo(source)
 
     def import_assets(self) -> None:
-        """Import every asset of this node and expose it in the assembled stage."""
+        """Import the assets the node lists, or keep the active one when it lists none."""
         scene = self.asset_import.scene
-        self.asset_import.import_assets()
+        assets = node_assets(self.source)
+        if not assets:
+            asset = self.asset_import.api.get_active_asset()
+            if asset is None:
+                return
+            add_asset(self.source, asset)
+            assets = [asset]
+        self.asset_import.import_assets(assets)
         if scene.messages:
             report(scene.logger, scene.report())
 

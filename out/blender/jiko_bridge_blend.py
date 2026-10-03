@@ -151,6 +151,11 @@ class AssetModel:
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
 
+    @property
+    def scene_key(self) -> str:
+        """Pack and asset name, the key an asset is known by in the scene."""
+        return f'{self.pack_name}__{self.asset_name}'
+
     @classmethod
     def from_string(cls, value: str) -> Optional['AssetModel']:
         """Parse packName / assetName from a placeholder object/tag name."""
@@ -677,13 +682,7 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
 
 class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
-    """Base class for asset importers holding the shared import workflow.
-
-    A plugin names ``scene_class`` and ``materials_class`` and, when it has to
-    deviate, overrides the matching hook below: the selection, lookup and
-    instance rules are implemented once here. The source document is taken by
-    ``__init__`` and is deliberately not part of the interface.
-    """
+    """Base class for asset importers holding the shared import workflow."""
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
     materials_class: type[JbMaterialImporterABC[JbSourceT, JbMaterialT]]
@@ -695,24 +694,42 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self.scene = self.scene_class(source)
         self.materials = self.materials_class(source, self.scene)
         self.settings = self.settings_class(source)
-        self._cached_assets: dict[str, AssetModel | None] = {}
+        self._assets: dict[str, AssetModel | None] = {}
+        self._containers: dict[str, JbContainerT] = {}
+        self._materials: dict[str, JbMaterialT | None] = {}
 
     @property
     def logger(self) -> Logger:
         """Logger of the concrete plugin module, so log lines stay traceable."""
         return get_logger(type(self).__module__)
 
-    def import_assets(self) -> None:
-        """Imports assets by selection."""
-        self._cached_assets = {}
-        assets = self._collect_assets()
-        visited: set[AssetModel] = set()
-        for asset in assets:
-            if asset in visited:
-                continue
-            visited.add(asset)
-            self._cached_assets[f'{asset.pack_name}__{asset.asset_name}'] = asset
-            assets.extend(self._import_single(asset))
+    def import_assets(self, assets: list[AssetModel] | None = None) -> None:
+        """Import the given assets, or the collected ones when nothing is passed."""
+        self._assets = {}
+        self._containers = {}
+        self._materials = {}
+        for asset in self._collect_assets() if assets is None else assets:
+            self._import_asset(asset)
+
+    def _import_asset(self, asset: AssetModel) -> None:
+        """Import every file of one asset, models and materials alike.
+
+        Called for the assets of the selection and for the ones a placeholder
+        asks for, so an asset is imported from one place only. The asset is
+        finished once its container is walked and its materials are in.
+        """
+        self._assets[asset.scene_key] = asset
+        container = None
+        for file in asset.files:
+            match file.bridge_type:
+                case 'model':
+                    container = self._import_model(asset, file)
+                case 'material':
+                    self._import_material(asset, file)
+                case _:
+                    self.logger.warning('Unsupported bridge type: %s', file.bridge_type)
+        if container is not None:
+            self.scene.finish_asset(container)
 
     def import_message(self) -> str:
         """Return a confirmation message based on the current selection."""
@@ -746,9 +763,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                     continue
                 assets.append(asset)
                 if not AssetModel.from_string(name):
-                    self.materials.set_material_name(
-                        material, f'{asset.pack_name}__{asset.asset_name}'
-                    )
+                    self.materials.set_material_name(material, asset.scene_key)
         elif objects is not None:
             return assets
         elif containers:
@@ -773,81 +788,65 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.scene.clear_container(container)
         return asset
 
-    def _import_single(self, asset: AssetModel) -> list[AssetModel]:
-        assets: list[AssetModel] = []
-        container: JbContainerT | None = None
-        material: JbMaterialT | None = None
-        has_models = any((file.bridge_type == 'model' for file in asset.files))
-        for file in asset.files:
-            match file.bridge_type:
-                case 'model':
-                    container = self._create_model(asset, file)
-                    assets.extend(self._convert_to_instances(container))
-                case 'material':
-                    if has_models and (not self.settings.get_import_with_materials()):
-                        continue
-                    imported = self.materials.import_material(asset, file)
-                    if imported:
-                        material = imported
-                case _:
-                    self.logger.warning('Unsupported bridge type: %s', file.bridge_type)
-        if material:
-            self.scene.merge_duplicates_materials(material)
-        if container is not None:
-            self.scene.finish_asset(container)
-        return assets
+    def _import_model(self, asset: AssetModel, file: AssetFile) -> JbContainerT | None:
+        """Import one model file, then replace the placeholders of its container.
 
-    def _create_model(self, asset: AssetModel, file: AssetFile) -> JbContainerT:
+        A container of the asset that is in the scene already is instanced, not
+        imported again. The key is claimed before the walk, so an asset reached
+        through its own placeholders is not walked a second time.
+        """
+        key = asset.scene_key
+        if key in self._containers:
+            return self._containers[key]
         container = self.scene.get_container(asset)
         if container is None:
             container = self.scene.create_container(asset, file)
             self.scene.import_with_temp(cast(str, file.filepath), container)
         else:
             self.scene.create_instance(container, asset)
+        self._containers[key] = container
+        self._convert_container(container)
         return container
 
-    def _convert_to_instances(self, container: JbContainerT) -> list[AssetModel]:
-        assets: list[AssetModel] = []
-        queue = [container]
-        visited: set[str] = set()
-        while queue:
-            current = queue.pop(0)
-            key = self.scene.container_key(current)
-            if key in visited:
+    def _import_material(self, asset: AssetModel, file: AssetFile) -> None:
+        """Import one material file into the asset the file belongs to."""
+        if asset.scene_key in self._materials:
+            return
+        material = self.materials.import_material(asset, file)
+        if material:
+            self.scene.merge_duplicates_materials(material)
+        self._materials[asset.scene_key] = material
+
+    def _convert_container(self, container: JbContainerT) -> None:
+        """Replace the placeholders of one container, importing what they ask for."""
+        objects = cast(List[JbObjectT], self.scene.walk([container]))
+        for obj in objects:
+            asset_model = None
+            for name in self.scene.get_names_from_placeholder(obj):
+                asset_model = self._resolve_asset(name, search=False)
+                if asset_model:
+                    break
+            if not asset_model:
                 continue
-            visited.add(key)
-            for obj in cast(List[JbObjectT], self.scene.walk([current])):
-                asset_model = None
-                for name in self.scene.get_names_from_placeholder(obj):
-                    asset_model = self._resolve_asset(name, search=False)
-                    if asset_model:
-                        break
-                if not asset_model:
-                    continue
-                asset_container = self._resolve_placeholder(obj, current, asset_model)
-                if asset_container:
-                    queue.append(asset_container)
-            self.scene.cleanup_container(current)
-            if self.settings.get_import_with_materials():
-                objects = cast(List[JbObjectT], self.scene.walk([current]))
-                assets.extend(self._collect_assets(objects))
-        return assets
+            if self._resolve_placeholder(obj, container, asset_model):
+                self._import_asset(asset_model)
+        self.scene.cleanup_container(container)
+        if self.settings.get_import_with_materials():
+            for asset in self._collect_assets(objects):
+                self._import_asset(asset)
 
     def _resolve_asset(self, name: str, search: bool = True) -> AssetModel | None:
-        """Resolve an asset by bundled name or by search, caching misses too.
-
-        A name without the bundle marker is looked up by search only when *search*
-        allows it, so the name of a geometry group stays a name, not an asset.
-        """
-        if name in self._cached_assets:
-            return self._cached_assets[name]
-        query = AssetModel.from_string(name)
-        if query is None and (not search):
+        """Resolve an asset by bundled name or by search, caching misses too."""
+        parsed = AssetModel.from_string(name)
+        key = parsed.scene_key if parsed else name
+        if key in self._assets:
+            return self._assets[key]
+        if parsed is None and (not search):
             return None
-        asset = self.api.get_asset(query) if query else None
-        if asset is None and (search or query):
+        asset = self.api.get_asset(parsed) if parsed else None
+        if asset is None and (search or parsed):
             asset = self.api.get_asset_by_search(name)
-        self._cached_assets[name] = asset
+        self._assets[key] = asset
         return asset
 
     def _resolve_placeholder(
@@ -856,7 +855,9 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         files = [file for file in asset_model.files if file.bridge_type == 'model']
         if not files:
             return None
-        asset_container = self.scene.get_container(asset_model)
+        asset_container = self._containers.get(asset_model.scene_key) or self.scene.get_container(
+            asset_model
+        )
         created = False
         if not asset_container:
             for file in files:

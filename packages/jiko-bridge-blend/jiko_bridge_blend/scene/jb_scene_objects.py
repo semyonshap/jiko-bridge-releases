@@ -137,8 +137,12 @@ class JbSceneObjects(JbSceneBase):
             current = current.parent
         return depth
 
-    def merge_duplicates_materials(self, material) -> None:
-        pattern = re.compile(r"^" + re.escape(material.name) + r"\.\d+$")
+    def merge_duplicates_materials(self, name: str) -> None:
+        """Remap the materials Blender names 'name.001' onto 'name'."""
+        material = bpy.data.materials.get(name)
+        if material is None:
+            return
+        pattern = re.compile(r"^" + re.escape(name) + r"\.\d+$")
         duplicates = [m for m in bpy.data.materials if pattern.match(m.name)]
         for dup in duplicates:
             dup.user_remap(material)

@@ -45,8 +45,8 @@ class AssetModel:
     vault_name: Optional[str] = None
     pack_name: Optional[str] = None
     asset_name: Optional[str] = None
-    active_type: Optional[str] = None
-    files: List[AssetFile] = field(default_factory=list)
+    active_type: Optional[str] = field(default=None, compare=False)
+    files: List[AssetFile] = field(default_factory=list, compare=False)
 
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
@@ -65,12 +65,14 @@ class AssetModel:
         """Parse packName / assetName from a placeholder object/tag name."""
         normalized = re.sub(r"\.\d+$", "", value)
         pattern = re.compile(r"(?P<pack>.+?)__(?P<asset>.+?)$")
-        m = pattern.match(normalized)
-        if m:
-            return cls(
-                pack_name=m.group("pack"),
-                asset_name=m.group("asset"),
-            )
+        legacy = re.compile(r"(?P<pack>.+?)_pack_(?P<asset>.+?)_asset$")
+        for candidate in (pattern, legacy):
+            m = candidate.match(normalized)
+            if m:
+                return cls(
+                    pack_name=m.group("pack"),
+                    asset_name=m.group("asset"),
+                )
         return None
 
     @classmethod

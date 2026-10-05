@@ -24,7 +24,7 @@ class JbSceneObjects(JbSceneBase):
 
     node: hou.OpNode
     settings: JbSettings
-    _containers: dict[str, Usd.Stage]
+    _containers: dict[AssetModel, Usd.Stage]
 
     @staticmethod
     def container_root(container: JbContainer) -> str:
@@ -36,17 +36,10 @@ class JbSceneObjects(JbSceneBase):
         return container.GetRootLayer().identifier
 
     def _save_container(self, container: JbContainer) -> None:
-        """Write the layer of one container to disk when it changed."""
-        layer = container.GetRootLayer()
-        if not layer.dirty:
-            return
-        if not layer.Save():
-            raise hou.NodeError(f"Cannot save asset layer: {layer.identifier}")
-
-    def _save_layers(self) -> None:
-        """Write all opened asset layers, including geometry and material layers."""
-        for container in self._containers.values():
-            self._save_container(container)
+        """Write every layer of one container that changed."""
+        for layer in container.GetLayerStack():
+            if layer.dirty and not layer.Save():
+                raise hou.NodeError(f"Cannot save asset layer: {layer.identifier}")
 
     @staticmethod
     def _set_layer_metrics(layer: Sdf.Layer) -> None:
@@ -59,12 +52,7 @@ class JbSceneObjects(JbSceneBase):
 
     @staticmethod
     def reference(prim: Usd.Prim, source_file: str, source_path: str) -> None:
-        """Reference one prim of a layer onto a prim of the stage that needs it.
-
-        The path is authored relative to the layer holding the referencing prim,
-        so a cache keeps working when it is moved as a whole. A prim is
-        referenced once, so repeated passes over the same geometry are safe.
-        """
+        """Reference one prim of a layer onto a prim of the stage that needs it."""
         if prim.HasAuthoredReferences():
             return
         directory = os.path.dirname(prim.GetStage().GetRootLayer().identifier)
@@ -85,14 +73,10 @@ class JbSceneObjects(JbSceneBase):
         else:
             imageable.MakeInvisible()
 
-    def recorded_assets(self) -> list[AssetModel]:
-        """Every asset the node records, in parameter order."""
-        return node_assets(self.node)
-
     def get_selection(self) -> list[JbData]:
         """One container per complete asset entry of the node."""
         containers: list[JbData] = []
-        for asset in self.recorded_assets():
+        for asset in node_assets(self.node):
             container = self.get_container(asset)
             containers.append(container if container is not None else self.create_container(asset))
         return containers
@@ -133,17 +117,14 @@ class JbSceneObjects(JbSceneBase):
         container.OverridePrim(obj.GetPath()).SetActive(False)
 
     def rename_prim(self, prim: Usd.Prim, name: str) -> None:
-        """Move the spec of one prim onto a new name in the layer that holds it.
-
-        A placeholder is authored in the layer of its own container, so the
-        rename is one spec copy inside that layer, not a composition edit.
-        """
+        """Move the spec of one prim onto a new name in the layer that holds it."""
         if not prim or not prim.IsValid() or prim.GetName() == name:
             return
-        layer = prim.GetStage().GetRootLayer()
         path = prim.GetPath()
-        Sdf.CopySpec(layer, path, layer, path.GetParentPath().AppendChild(name))
-        layer.RemovePrim(path)
+        edit = Sdf.BatchNamespaceEdit()
+        edit.Add(path, path.GetParentPath().AppendChild(name))
+        if not prim.GetStage().GetRootLayer().Apply(edit):
+            raise hou.NodeError(f"Cannot rename the placeholder: {path}")
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
         """Read the material placeholders the containers of the given objects hold."""

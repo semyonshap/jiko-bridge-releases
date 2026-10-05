@@ -1,6 +1,8 @@
 import time
 import logging
+import unittest
 import http.client
+import importlib.util
 import urllib.parse
 
 from copy import copy
@@ -11,6 +13,25 @@ logging.basicConfig(
     level=logging.DEBUG,
     format='[Test Jiko] %(levelname)s: %(message)s',
 )
+
+
+HOST_MODULES = {"c4d": "c4d", "blender": "bpy", "houdini": "hou"}
+
+
+def detect_host() -> str:
+    """Returns the host application the shared integration tests run in."""
+    for host, module in HOST_MODULES.items():
+        if importlib.util.find_spec(module) is not None:
+            return host
+    raise ImportError(f"Environment not supported: {sorted(HOST_MODULES)}")
+
+
+HOST = detect_host()
+
+
+def runs_on(*hosts: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Skips a shared test flow on every host it is not listed for."""
+    return unittest.skipUnless(HOST in hosts, f"Flow is not implemented for '{HOST}'")
 
 
 def get_logger(name: str) -> logging.Logger:

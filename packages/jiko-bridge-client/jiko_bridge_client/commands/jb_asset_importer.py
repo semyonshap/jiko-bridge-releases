@@ -46,6 +46,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self._resolved = {}
         self._containers = {}
         self._materials = {}
+        self.scene.messages.clear()
         for asset in self._collect_assets() if assets is None else assets:
             self._import_asset(asset)
 
@@ -133,12 +134,21 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             return
         container = self.scene.get_container(asset)
         if container is None:
-            container = self.scene.create_container(asset, file)
-            self.scene.import_with_temp(cast(str, file.filepath), container)
-        else:
-            self.scene.create_instance(container, asset)
+            self._import_container(asset, [file])
+            return
         self._containers[key] = container
+        self.scene.create_instance(container, asset)
         self._convert_container(container)
+
+    def _import_container(self, asset: AssetModel, files: list[AssetFile]) -> JbContainerT:
+        """Create the container of an asset, load its files and resolve its placeholders."""
+        container = self.scene.create_container(asset, files[0])
+        for file in files:
+            if self.scene.get_container(asset) is None:
+                self.scene.import_with_temp(cast(str, file.filepath), container)
+        self._containers[asset.scene_key] = container
+        self._convert_container(container)
+        return container
 
     def _import_material(self, asset: AssetModel, file: AssetFile) -> None:
         """Import one material file into the material of its asset."""
@@ -148,16 +158,18 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
     def _convert_container(self, container: JbContainerT) -> None:
         """Replace the placeholders of one container, importing what they ask for."""
         objects = cast(List[JbObjectT], self.scene.walk([container]))
-        for obj in objects:
+        placeholders = [(obj, self.scene.get_names_from_placeholder(obj)) for obj in objects]
+        for obj, names in placeholders:
+            if not names:
+                continue
             asset_model = None
-            for name in self.scene.get_names_from_placeholder(obj):
+            for name in names:
                 asset_model = self._resolve_asset(name, search=False)
                 if asset_model:
                     break
-            if not asset_model:
+            if asset_model is None:
                 continue
-            if self._resolve_placeholder(obj, container, asset_model):
-                self._import_asset(asset_model)
+            self._resolve_placeholder(obj, container, asset_model)
         self.scene.cleanup_container(container)
         if self.settings.get_import_with_materials():
             for asset in self._collect_assets(objects):
@@ -180,24 +192,18 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def _resolve_placeholder(
         self, obj: JbObjectT, container: JbContainerT, asset_model: AssetModel
-    ) -> JbContainerT | None:
+    ) -> None:
+        """Instance the asset a placeholder asks for, importing it when it is missing."""
         files = asset_model.files_of("model")
         if not files:
-            return None
+            return
         asset_container = self._containers.get(asset_model.scene_key) or self.scene.get_container(
             asset_model
         )
-        created = False
         if not asset_container:
-            for file in files:
-                asset_container = self.scene.create_container(asset_model, file)
-                if self.scene.get_container(asset_model) is None:
-                    self.scene.import_with_temp(cast(str, file.filepath), asset_container)
-            created = True
-        if asset_container is None:
-            return None
-        if self.scene.is_equal_container(asset_container, container):
-            return None
+            asset_container = self._import_container(asset_model, files)
+        if asset_container is None or self.scene.is_equal_container(asset_container, container):
+            return
         self.scene.create_instance(
             asset_container,
             asset_model,
@@ -205,4 +211,3 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             source=obj,
         )
         self.scene.remove_object(obj)
-        return asset_container if created else None

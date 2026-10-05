@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from typing import Generator, Optional
 
 import hou
+from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_types import (
     GEOMETRY_FILE,
     MATERIAL_PATHS,
@@ -21,6 +22,41 @@ class JbSceneTemp(JbSceneInstance):
 
     _temp: Optional[Usd.Stage]
     _temp_layer: Optional[str]
+
+    @property
+    def _temp_stage(self) -> Usd.Stage:
+        """The temporary stage of the running import, which must be open."""
+        if self._temp is None:
+            raise hou.NodeError("A model import needs a temporary scene.")
+        return self._temp
+
+    def asset_layer(self, asset: AssetModel, file_name: str) -> Sdf.Layer:
+        """One named layer of an asset, kept next to the root layer of that asset."""
+        root = self.create_container(asset).GetRootLayer()
+        path = os.path.join(os.path.dirname(root.identifier), file_name).replace("\\", "/")
+        layer = Sdf.Layer.Find(path)
+        if layer is None:
+            layer = (
+                Sdf.Layer.FindOrOpen(path) if os.path.isfile(path) else Sdf.Layer.CreateNew(path)
+            )
+        if layer is None:
+            raise hou.NodeError(f"Cannot open asset layer: {path}")
+        if file_name not in root.subLayerPaths:  # type: ignore[operator]
+            root.subLayerPaths.append(file_name)
+            if self.settings.override and layer.rootPrims:
+                layer.Clear()
+        return layer
+
+    @contextmanager
+    def layer_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
+        """Author into one named layer of an asset, then return to its root layer."""
+        stage = self.create_container(asset)
+        target = stage.GetEditTarget()
+        stage.SetEditTarget(Usd.EditTarget(self.asset_layer(asset, file_name)))
+        try:
+            yield stage
+        finally:
+            stage.SetEditTarget(target)
 
     @contextmanager
     def temp_source(self, debug: bool = False) -> Generator[Usd.Stage, None, None]:

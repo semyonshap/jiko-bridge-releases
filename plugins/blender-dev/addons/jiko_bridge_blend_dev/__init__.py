@@ -6,15 +6,19 @@ Enable only this addon or the bundled one, never both.
 import sys
 from pathlib import Path
 
-SOURCE_ROOT = Path(__file__).resolve().parents[4] / "packages" / "jiko-bridge-blend"
+PACKAGES_ROOT = Path(__file__).resolve().parents[4] / "packages"
+SOURCE_ROOT = PACKAGES_ROOT / "jiko-bridge-blend"
 
-if not SOURCE_ROOT.is_dir():
-    raise RuntimeError(f"Jiko Bridge source directory not found: {SOURCE_ROOT}")
+for name in ("jiko-bridge-blend", "jiko-bridge-client"):
+    source = PACKAGES_ROOT / name
+    if not source.is_dir():
+        raise RuntimeError(f"Jiko Bridge source directory not found: {source}")
+    if str(source) not in sys.path:
+        sys.path.insert(0, str(source))
 
-if str(SOURCE_ROOT) not in sys.path:
-    sys.path.insert(0, str(SOURCE_ROOT))
-
-if "jiko_bridge_blend" in sys.modules:
+_loaded = sys.modules.get("jiko_bridge_blend")
+_loaded_root = Path(getattr(_loaded, "__file__", "") or "").resolve().parent.parent
+if _loaded is not None and _loaded_root != SOURCE_ROOT:
     raise RuntimeError("Jiko Bridge is already loaded. Enable only the development addon.")
 
 bl_info = {

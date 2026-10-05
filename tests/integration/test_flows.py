@@ -4,7 +4,7 @@ import os
 import sys
 import uuid
 import unittest
-import importlib.util
+
 from typing import Any, TYPE_CHECKING
 from unittest.mock import patch
 
@@ -14,14 +14,20 @@ sys.path.insert(0, root_dir)
 # pylint: disable=wrong-import-position disable=import-error
 
 from tests.integration.scene.base_scene import BaseScene
-from tests.integration.utils import get_logger, make_injected_create_asset, file_exists
+from tests.integration.utils import (
+    HOST,
+    get_logger,
+    make_injected_create_asset,
+    file_exists,
+    runs_on,
+)
 
-if importlib.util.find_spec("c4d") is not None:
+if HOST == "c4d":
     from tests.integration.scene.c4d_scene import Scene
-elif importlib.util.find_spec("bpy") is not None:
+elif HOST == "blender":
     from tests.integration.scene.blend_scene import Scene  # type: ignore[assignment]
 else:
-    raise ImportError("Environment not supported.")
+    raise ImportError(f"Scene wrapper is missing for host '{HOST}'.")
 
 if TYPE_CHECKING:
     from jiko_bridge_client.models import AssetModel
@@ -185,10 +191,11 @@ class BaseJikoBridgeTests(unittest.TestCase):
 
         self.scene.call_command("import_asset")
 
-    def test_full_flow(self) -> None:
-        """Test the full flow of Jiko Bridge"""
-
+    @runs_on("c4d", "blender", "houdini")
+    def test_material_import_flow(self) -> None:
+        """Test importing an asset that only brings materials."""
         self.import_active_asset(self.asset_mat_1)
+
         mat = self.scene.find_material_by_asset(self.asset_mat_1)
         assert mat is not None, "Material should be imported successfully"
 
@@ -196,6 +203,13 @@ class BaseJikoBridgeTests(unittest.TestCase):
         assert (
             len(materials) == 1
         ), f"Active import should remove duplicates material ({len(materials)} found)"
+
+    @runs_on("c4d", "blender")
+    def test_asset_flow(self) -> None:
+        """Test the export, update, reimport and instancing flow."""
+        self.import_active_asset(self.asset_mat_1)
+        mat = self.scene.find_material_by_asset(self.asset_mat_1)
+        assert mat is not None, "Material should be imported successfully"
 
         parent = self.scene.create_scene_object("ExportParent")
         self.scene.create_scene_object("ExportChild", parent=parent)

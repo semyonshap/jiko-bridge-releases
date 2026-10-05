@@ -8,12 +8,14 @@ from jiko_bridge_houdini.jb_types import (
     ASSET_FIELDS,
     ASSET_KIND,
     MATERIALS_FILE,
+    MATERIALS_PRIM,
+    SOCKET_TARGETS,
     JbContainer,
     JbObject,
 )
 from jiko_bridge_houdini.scene.jb_scene_objects import JbSceneObjects
 from jiko_bridge_houdini.utils.jb_utils_params import asset_cache_file
-from pxr import Sdf, Tf, Usd, UsdGeom
+from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
 
 
 class JbSceneContainer(JbSceneObjects):
@@ -23,10 +25,6 @@ class JbSceneContainer(JbSceneObjects):
     def prim_name(source: str) -> str:
         """Prim name of one source file inside an asset container."""
         return Tf.MakeValidIdentifier(os.path.splitext(os.path.basename(source))[0])
-
-    def asset_root(self, asset: AssetModel) -> str:
-        """Root prim of one asset: the container every layer of that asset owns."""
-        return f"/{Tf.MakeValidIdentifier(self.container_name(asset))}"
 
     def set_asset_data(self, container, asset, file=None) -> None:
         """Keep the asset identity on the container prim of its own layer."""
@@ -54,11 +52,41 @@ class JbSceneContainer(JbSceneObjects):
         path = asset_cache_file(self.node, asset)
         if self.settings.override or not path or not os.path.isfile(path):
             return None
-        container = self.asset_stage(asset)
+        container = self._containers.get(asset)
+        if container is None:
+            layer = Sdf.Layer.FindOrOpen(path)
+            if layer is None:
+                return None
+            container = Usd.Stage.Open(layer)
+            self._containers[asset] = container
         return container if self._has_models(container) else None
 
     def create_container(self, asset, file=None) -> JbContainer:
-        container = self.asset_stage(asset)
+        path = asset_cache_file(self.node, asset)
+        if not path:
+            raise hou.NodeError(f"The asset has no cache file: {asset.asset_name!r}")
+        container = self._containers.get(asset)
+        if container is None:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            layer = Sdf.Layer.Find(path)
+            if layer is None:
+                layer = (
+                    Sdf.Layer.FindOrOpen(path)
+                    if os.path.isfile(path)
+                    else Sdf.Layer.CreateNew(path)
+                )
+            if layer is None:
+                raise hou.NodeError(f"Cannot open asset layer: {path}")
+            if self.settings.override or not layer.rootPrims:
+                layer.Clear()
+                self._set_layer_metrics(layer)
+            container = Usd.Stage.Open(layer)
+            self._containers[asset] = container
+        prim = self._ensure_prim(
+            container, f"/{Tf.MakeValidIdentifier(self.container_name(asset))}"
+        )
+        if container.GetDefaultPrim() != prim:
+            container.SetDefaultPrim(prim)
         self.set_asset_data(container, asset, file)
         return container
 
@@ -136,48 +164,35 @@ class JbSceneContainer(JbSceneObjects):
         prim = container.GetPrimAtPath(geometry)
         return bool(prim) and bool(prim.GetChildren())
 
-    def asset_stage(self, asset: AssetModel, filename: str | None = None) -> JbContainer:
-        """Open an asset layer through the shared cache and initialise its root.
+    def bind_materials(self, container: JbContainer) -> None:
+        """Bind every material placeholder of one container to what it names."""
+        root = self.container_root(container)
+        scope = container.GetPrimAtPath(f"{root}/{MATERIALS_PRIM}")
+        if not scope:
+            return
+        for socket in scope.GetChildren():
+            if not socket.HasRelationship(SOCKET_TARGETS):
+                continue
+            provider = next(
+                (
+                    stage
+                    for key, stage in self._containers.items()
+                    if Tf.MakeValidIdentifier(key.scene_key) == socket.GetName()
+                ),
+                None,
+            )
+            if provider is None:
+                continue
+            source_file = os.path.join(
+                os.path.dirname(provider.GetRootLayer().identifier), MATERIALS_FILE
+            ).replace("\\", "/")
+            if not os.path.isfile(source_file):
+                continue
 
-        A filename selects a sibling layer, such as mtl.usd, and composes it
-        into the main asset layer. Override clears each layer once per import.
-        """
-        path = asset_cache_file(self.node, asset)
-        if not path:
-            raise hou.NodeError(f"The asset has no cache file: {asset.asset_name!r}")
-        if filename is not None:
-            path = os.path.join(os.path.dirname(path), filename).replace("\\", "/")
-        container = self._containers.get(path)
-        if container is None:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            layer = Sdf.Layer.Find(path)
-            if layer is None:
-                layer = (
-                    Sdf.Layer.FindOrOpen(path)
-                    if os.path.isfile(path)
-                    else Sdf.Layer.CreateNew(path)
-                )
-            if layer is None:
-                raise hou.NodeError(f"Cannot open asset layer: {path}")
-            if self.settings.override or not layer.rootPrims:
-                layer.Clear()
-                self._set_layer_metrics(layer)
-            container = Usd.Stage.Open(layer)
-            self._containers[path] = container
-        prim = self._ensure_prim(container, self.asset_root(asset))
-        if container.GetDefaultPrim() != prim:
-            container.SetDefaultPrim(prim)
-        self.set_asset_data(container, asset)
-        if filename is not None:
-            layer = self.asset_stage(asset).GetRootLayer()
-            if filename not in layer.subLayerPaths:  # type: ignore[operator]
-                layer.subLayerPaths.append(filename)
-        return container
-
-    def material_layer(self, asset: AssetModel) -> str | None:
-        """The material layer of one asset, while the running import holds it open."""
-        path = asset_cache_file(self.node, asset)
-        if not path:
-            return None
-        path = os.path.join(os.path.dirname(path), MATERIALS_FILE).replace("\\", "/")
-        return path if path in self._containers else None
+            prim_path = f"{self.container_root(provider)}/{MATERIALS_PRIM}/{socket.GetName()}"
+            material = UsdShade.Material.Define(container, socket.GetPath())
+            self.reference(socket, source_file, prim_path)
+            for target in socket.GetRelationship(SOCKET_TARGETS).GetTargets():
+                prim = container.GetPrimAtPath(target)
+                if prim:
+                    UsdShade.MaterialBindingAPI.Apply(prim).Bind(material)

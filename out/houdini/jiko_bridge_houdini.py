@@ -141,8 +141,8 @@ class AssetModel:
     vault_name: Optional[str] = None
     pack_name: Optional[str] = None
     asset_name: Optional[str] = None
-    active_type: Optional[str] = None
-    files: List[AssetFile] = field(default_factory=list)
+    active_type: Optional[str] = field(default=None, compare=False)
+    files: List[AssetFile] = field(default_factory=list, compare=False)
 
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
@@ -152,14 +152,20 @@ class AssetModel:
         """Pack and asset name, the key an asset is known by in the scene."""
         return f'{self.pack_name}__{self.asset_name}'
 
+    def files_of(self, bridge_type: str) -> List[AssetFile]:
+        """The files of one bridge type, models or materials."""
+        return [file for file in self.files if file.bridge_type == bridge_type]
+
     @classmethod
     def from_string(cls, value: str) -> Optional['AssetModel']:
         """Parse packName / assetName from a placeholder object/tag name."""
         normalized = re.sub('\\.\\d+$', '', value)
         pattern = re.compile('(?P<pack>.+?)__(?P<asset>.+?)$')
-        m = pattern.match(normalized)
-        if m:
-            return cls(pack_name=m.group('pack'), asset_name=m.group('asset'))
+        legacy = re.compile('(?P<pack>.+?)_pack_(?P<asset>.+?)_asset$')
+        for candidate in (pattern, legacy):
+            m = candidate.match(normalized)
+            if m:
+                return cls(pack_name=m.group('pack'), asset_name=m.group('asset'))
         return None
 
     @classmethod
@@ -312,26 +318,26 @@ class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
     """
 
     @abstractmethod
-    def __init__(self, source: JbSourceT) -> None: ...
+    def __init__(self, source: 'JbSourceT') -> 'None': ...
 
     @abstractmethod
-    def get_export_format(self) -> str:
+    def get_export_format(self) -> 'str':
         """Return the current export format (e.g. 'fbx', 'abc')."""
 
     @abstractmethod
-    def get_import_with_materials(self) -> bool:
+    def get_import_with_materials(self) -> 'bool':
         """Whether model import also resolves and imports the objects' materials."""
 
     @abstractmethod
-    def set_import_with_materials(self, enabled: bool) -> None:
+    def set_import_with_materials(self, enabled: 'bool') -> 'None':
         """Store whether model import also imports materials."""
 
     @abstractmethod
-    def load_solo(self) -> list[list[JbContainerT]]:
+    def load_solo(self) -> 'list[list[JbContainerT]]':
         """Return the stored solo selections, newest first."""
 
     @abstractmethod
-    def save_solo(self, entries: list[list[JbContainerT]]) -> None:
+    def save_solo(self, entries: 'list[list[JbContainerT]]') -> 'None':
         """Replace the stored solo selections with the given entries, newest first."""
 
 
@@ -339,117 +345,117 @@ class JbSceneABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbM
     """Abstract base class for all Jiko Bridge scene operations."""
 
     @abstractmethod
-    def __init__(self, source: JbSourceT) -> None: ...
+    def __init__(self, source: 'JbSourceT') -> 'None': ...
 
     @property
     @abstractmethod
-    def source(self) -> JbSourceT:
+    def source(self) -> 'JbSourceT':
         """Return the source scene."""
 
     @property
-    def logger(self) -> Logger:
+    def logger(self) -> 'Logger':
         """Return the logger instance."""
         return get_logger(type(self).__module__)
 
     @abstractmethod
     def walk(
-        self, root: list[JbObjectT | JbContainerT | JbMaterialT]
-    ) -> list[JbObjectT | JbContainerT | JbMaterialT]:
+        self, root: 'list[JbObjectT | JbContainerT | JbMaterialT]'
+    ) -> 'list[JbObjectT | JbContainerT | JbMaterialT]':
         """Call *fn* for every object in the root hierarchy (pre-order)."""
 
     @abstractmethod
-    def get_materials_from_objects(self, objects: list[JbObjectT]) -> list[JbMaterialT]:
+    def get_materials_from_objects(self, objects: 'list[JbObjectT]') -> 'list[JbMaterialT]':
         """Return materials used by the given objects."""
 
     @abstractmethod
-    def get_selection(self) -> list[JbObjectT | JbContainerT | JbMaterialT]:
+    def get_selection(self) -> 'list[JbObjectT | JbContainerT | JbMaterialT]':
         """Return the currently selected objects or materials."""
 
     @abstractmethod
-    def remove_object(self, obj: JbObjectT) -> None:
+    def remove_object(self, obj: 'JbObjectT') -> 'None':
         """Remove the given object from the scene."""
 
     @abstractmethod
-    def get_depth(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> int:
+    def get_depth(self, obj: 'JbObjectT | JbContainerT | JbMaterialT') -> 'int':
         """Return the depth of the given object in the hierarchy."""
 
-    @abstractmethod
-    def merge_duplicates_materials(self, material: JbMaterialT) -> None:
-        """Replace duplicate materials (.001, .002, ...) with the given base material."""
-
-    def set_container_visibility(self, container: JbContainerT, visible: bool | None) -> None:
+    def set_container_visibility(self, container: 'JbContainerT', visible: 'bool | None') -> 'None':
         """Show, hide or release one container; None lets it inherit from its parent.
 
         The default leaves the scene as it is.
         """
 
-    def apply_solo(self, containers: list[JbContainerT]) -> None:
+    def apply_solo(self, containers: 'list[JbContainerT]') -> 'None':
         """Show the given containers and hide every other one of the scene.
 
         The default leaves the scene as it is.
         """
 
-    def container_key(self, container: JbContainerT) -> str:
+    def container_key(self, container: 'JbContainerT') -> 'str':
         """Stable key of one container, unique inside the scene."""
         return str(id(container))
 
-    def is_equal_container(self, a: JbContainerT, b: JbContainerT) -> bool:
+    def is_equal_container(self, a: 'JbContainerT', b: 'JbContainerT') -> 'bool':
         """Whether two containers are the same one of the scene."""
         return self.container_key(a) == self.container_key(b)
 
     @staticmethod
-    def container_name(asset: AssetModel) -> str:
+    def container_name(asset: 'AssetModel') -> 'str':
         """Name the scene gives to the container that holds the contents of an asset."""
         return f'Asset_{asset.pack_name}_{asset.asset_name}'
 
     @abstractmethod
-    def get_container(self, asset: AssetModel) -> Optional[JbContainerT]:
+    def get_container(self, asset: 'AssetModel') -> 'Optional[JbContainerT]':
         """Get the container of the given asset, once it already holds its model."""
 
     @abstractmethod
-    def create_container(self, asset: AssetModel, file: Optional[AssetFile] = None) -> JbContainerT:
+    def create_container(
+        self, asset: 'AssetModel', file: 'Optional[AssetFile]' = None
+    ) -> 'JbContainerT':
         """Create the container of the given asset and store its asset data."""
 
     @abstractmethod
     def set_asset_data(
-        self, container: JbContainerT, asset: AssetModel, file: Optional[AssetFile] = None
-    ) -> None:
+        self, container: 'JbContainerT', asset: 'AssetModel', file: 'Optional[AssetFile]' = None
+    ) -> 'None':
         """Store asset info in the container's custom properties."""
 
     @abstractmethod
-    def get_asset_data_from_container(self, container: JbContainerT) -> Optional[AssetModel]:
+    def get_asset_data_from_container(self, container: 'JbContainerT') -> 'Optional[AssetModel]':
         """Parse asset info from a container's custom properties."""
 
     @abstractmethod
-    def copy_asset_data(self, src: JbContainerT, dst: JbContainerT | JbObjectT) -> None:
+    def copy_asset_data(self, src: 'JbContainerT', dst: 'JbContainerT | JbObjectT') -> 'None':
         """Copy custom properties from src to dst."""
 
     @abstractmethod
-    def get_containers_from_objects(self, objects: list[JbObjectT]) -> list[JbContainerT]:
+    def get_containers_from_objects(self, objects: 'list[JbObjectT]') -> 'list[JbContainerT]':
         """Return asset containers found among the given objects (via instance Empties)."""
 
     @abstractmethod
-    def get_containers_from_instances(self, objects: list[JbObjectT]) -> list[JbContainerT]:
+    def get_containers_from_instances(self, objects: 'list[JbObjectT]') -> 'list[JbContainerT]':
         """Return asset containers found among the given instances."""
 
     @abstractmethod
-    def move_objects_to_container(self, objects: list[JbObjectT], container: JbContainerT) -> None:
+    def move_objects_to_container(
+        self, objects: 'list[JbObjectT]', container: 'JbContainerT'
+    ) -> 'None':
         """Move objects into target collection."""
 
     @abstractmethod
-    def cleanup_container(self, container: JbContainerT) -> None:
+    def cleanup_container(self, container: 'JbContainerT') -> 'None':
         """Remove empty objects that have no children and no data."""
 
     @abstractmethod
-    def clear_container(self, container: JbContainerT) -> None:
+    def clear_container(self, container: 'JbContainerT') -> 'None':
         """Remove all objects from the container."""
 
     @abstractmethod
-    def get_children(self, obj: JbObjectT | JbContainerT) -> list[JbObjectT | JbContainerT]:
+    def get_children(self, obj: 'JbObjectT | JbContainerT') -> 'list[JbObjectT | JbContainerT]':
         """Return the children of the given object or container."""
 
     @staticmethod
-    def instance_name(asset: AssetModel, location: str = '') -> str:
+    def instance_name(asset: 'AssetModel', location: 'str' = '') -> 'str':
         """Name the scene gives to one instance of an asset, unique per location."""
         if not location:
             return f'Instance_{asset.asset_name}'
@@ -459,85 +465,83 @@ class JbSceneABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbM
     @abstractmethod
     def create_instance(
         self,
-        container: JbContainerT,
-        asset: AssetModel,
-        parent: Optional[JbContainerT] = None,
-        source: Optional[JbObjectT] = None,
-    ) -> Optional[JbObjectT]:
+        container: 'JbContainerT',
+        asset: 'AssetModel',
+        parent: 'Optional[JbContainerT]' = None,
+        source: 'Optional[JbObjectT]' = None,
+    ) -> 'Optional[JbObjectT]':
         """Create an instance of an asset container, placed under the given parent."""
 
     @abstractmethod
-    def get_names_from_placeholder(self, obj: JbObjectT) -> List[str]:
+    def get_names_from_placeholder(self, obj: 'JbObjectT') -> 'List[str]':
         """Extract placeholder info from objects and remove them."""
 
     @abstractmethod
     def replace_instances_with_placeholders(
-        self, objects: list[JbObjectT], source: JbSourceT
-    ) -> list[JbObjectT]:
+        self, objects: 'list[JbObjectT]', source: 'JbSourceT'
+    ) -> 'list[JbObjectT]':
         """Replace instances in the list with placeholders."""
 
     @abstractmethod
     def create_placeholder(
-        self, asset_model: AssetModel, transform: JbMatrixT, source: JbSourceT
-    ) -> JbObjectT:
+        self, asset_model: 'AssetModel', transform: 'JbMatrixT', source: 'JbSourceT'
+    ) -> 'JbObjectT':
         """Create a placeholder object in the scene based on the info."""
 
     @abstractmethod
-    def import_file(self, file_path: str) -> bool:
+    def import_file(self, file_path: 'str') -> 'bool':
         """Import a file into the active scene."""
 
     @abstractmethod
-    def _import_fbx(self, file_path: str) -> bool: ...
+    def _import_fbx(self, file_path: 'str') -> 'bool': ...
 
     @abstractmethod
-    def export_file(self, ext: str) -> Optional[str]:
+    def export_file(self, ext: 'str') -> 'Optional[str]':
         """Export the active scene to a file and return its path."""
 
     @abstractmethod
-    def _export_fbx(self, file_path: str) -> Optional[str]: ...
+    def _export_fbx(self, file_path: 'str') -> 'Optional[str]': ...
 
     @contextmanager
     @abstractmethod
-    def temp_source(self) -> Generator[Any, None, None]:
+    def temp_source(self) -> 'Generator[Any, None, None]':
         """Context manager for the isolated scene the import works in."""
         yield
 
     @abstractmethod
-    def import_with_temp(self, file_path: str, target: JbContainerT) -> None:
+    def import_with_temp(self, file_path: 'str', target: 'JbContainerT') -> 'None':
         """Import a file into an isolated scene, then copy to target collection."""
 
-    def finish_asset(self, container: JbContainerT) -> None:
-        """Persist the work of one asset once it is fully imported.
+    materials: 'JbMaterialImporterABC[JbSourceT, JbMaterialT]'
 
-        Called by the shared import workflow after every file of an asset and
-        its placeholders have been resolved, so a scene can flush what it keeps
-        in memory per asset instead of once per session. The default keeps the
-        scene in memory and does nothing.
-        """
+    def finish_asset(self, asset: 'AssetModel') -> 'None':
+        """Persist the work of one asset once it is fully imported."""
 
-    _messages: list[str]
+    _messages: 'list[str]'
 
     @property
-    def messages(self) -> list[str]:
+    def messages(self) -> 'list[str]':
         """Everything the last import left unresolved, oldest first."""
         if not hasattr(self, '_messages'):
             self._messages = []
         return self._messages
 
-    def message(self, text: str) -> None:
+    def message(self, text: 'str') -> 'None':
         """Record one thing this session could not resolve."""
         self.messages.append(text)
 
-    def report(self) -> str:
+    def report(self) -> 'str':
         """Everything the last import left unresolved, one line per item."""
         return '\n'.join(self.messages)
 
     @abstractmethod
-    def export_with_temp(self, src: list[JbObjectT | JbContainerT], ext: str) -> Optional[str]:
+    def export_with_temp(
+        self, src: 'list[JbObjectT | JbContainerT]', ext: 'str'
+    ) -> 'Optional[str]':
         """Copy objects to isolated scene, replace instances, export."""
 
     @abstractmethod
-    def get_project_filepath(self) -> Optional[str]:
+    def get_project_filepath(self) -> 'Optional[str]':
         """Return the current project filepath, if it exists."""
 
 
@@ -545,18 +549,18 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
     """Abstract base class for Material Importers."""
 
     @abstractmethod
-    def __init__(self, source: JbSourceT, scene: JbSceneABC | None = None) -> None: ...
+    def __init__(self, source: 'JbSourceT', scene: 'JbSceneABC') -> 'None': ...
 
     @abstractmethod
-    def get_material_name(self, material: JbMaterialT) -> str | None:
+    def get_material_name(self, material: 'JbMaterialT') -> 'str | None':
         """Get the name of a material."""
 
     @abstractmethod
-    def set_material_name(self, material: JbMaterialT, name: str):
+    def set_material_name(self, material: 'JbMaterialT', name: 'str'):
         """Set the name of a material."""
 
     @abstractmethod
-    def import_material(self, asset: AssetModel, file: AssetFile) -> Optional[JbMaterialT]:
+    def import_material(self, asset: 'AssetModel', file: 'AssetFile') -> 'Optional[JbMaterialT]':
         """Import a single material file into the scene."""
 
 
@@ -681,16 +685,15 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
     """Base class for asset importers holding the shared import workflow."""
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
-    materials_class: type[JbMaterialImporterABC[JbSourceT, JbMaterialT]]
     settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
 
     def __init__(self, source: JbSourceT):
         self.source = source
         self.api = JbAPI()
         self.scene = self.scene_class(source)
-        self.materials = self.materials_class(source, self.scene)
+        self.materials = self.scene.materials
         self.settings = self.settings_class(source)
-        self._assets: dict[str, AssetModel | None] = {}
+        self._resolved: dict[str, AssetModel | None] = {}
         self._containers: dict[str, JbContainerT] = {}
         self._materials: dict[str, JbMaterialT | None] = {}
 
@@ -701,31 +704,26 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def import_assets(self, assets: list[AssetModel] | None = None) -> None:
         """Import the given assets, or the collected ones when nothing is passed."""
-        self._assets = {}
+        self._resolved = {}
         self._containers = {}
         self._materials = {}
+        self.scene.messages.clear()
         for asset in self._collect_assets() if assets is None else assets:
             self._import_asset(asset)
 
     def _import_asset(self, asset: AssetModel) -> None:
-        """Import every file of one asset, models and materials alike.
-
-        Called for the assets of the selection and for the ones a placeholder
-        asks for, so an asset is imported from one place only. The asset is
-        finished once its container is walked and its materials are in.
-        """
-        self._assets[asset.scene_key] = asset
-        container = None
+        """Import every file of one asset, models and materials alike."""
+        if asset.scene_key in self._containers or asset.scene_key in self._materials:
+            return
         for file in asset.files:
             match file.bridge_type:
                 case 'model':
-                    container = self._import_model(asset, file)
+                    self._import_model(asset, file)
                 case 'material':
                     self._import_material(asset, file)
                 case _:
                     self.logger.warning('Unsupported bridge type: %s', file.bridge_type)
-        if container is not None:
-            self.scene.finish_asset(container)
+        self.scene.finish_asset(asset)
 
     def import_message(self) -> str:
         """Return a confirmation message based on the current selection."""
@@ -784,48 +782,49 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.scene.clear_container(container)
         return asset
 
-    def _import_model(self, asset: AssetModel, file: AssetFile) -> JbContainerT | None:
-        """Import one model file, then replace the placeholders of its container.
-
-        A container of the asset that is in the scene already is instanced, not
-        imported again. The key is claimed before the walk, so an asset reached
-        through its own placeholders is not walked a second time.
-        """
+    def _import_model(self, asset: AssetModel, file: AssetFile) -> None:
+        """Import one model file, then replace the placeholders of its container."""
         key = asset.scene_key
         if key in self._containers:
-            return self._containers[key]
+            return
         container = self.scene.get_container(asset)
         if container is None:
-            container = self.scene.create_container(asset, file)
-            self.scene.import_with_temp(cast(str, file.filepath), container)
-        else:
-            self.scene.create_instance(container, asset)
+            self._import_container(asset, [file])
+            return
         self._containers[key] = container
+        self.scene.create_instance(container, asset)
+        self._convert_container(container)
+
+    def _import_container(self, asset: AssetModel, files: list[AssetFile]) -> JbContainerT:
+        """Create the container of an asset, load its files and resolve its placeholders."""
+        container = self.scene.create_container(asset, files[0])
+        for file in files:
+            if self.scene.get_container(asset) is None:
+                self.scene.import_with_temp(cast(str, file.filepath), container)
+        self._containers[asset.scene_key] = container
         self._convert_container(container)
         return container
 
     def _import_material(self, asset: AssetModel, file: AssetFile) -> None:
-        """Import one material file into the asset the file belongs to."""
-        if asset.scene_key in self._materials:
-            return
+        """Import one material file into the material of its asset."""
         material = self.materials.import_material(asset, file)
-        if material:
-            self.scene.merge_duplicates_materials(material)
         self._materials[asset.scene_key] = material
 
     def _convert_container(self, container: JbContainerT) -> None:
         """Replace the placeholders of one container, importing what they ask for."""
         objects = cast(List[JbObjectT], self.scene.walk([container]))
-        for obj in objects:
+        placeholders = [(obj, self.scene.get_names_from_placeholder(obj)) for obj in objects]
+        for obj, names in placeholders:
+            if not names:
+                continue
             asset_model = None
-            for name in self.scene.get_names_from_placeholder(obj):
+            for name in names:
                 asset_model = self._resolve_asset(name, search=False)
                 if asset_model:
                     break
-            if not asset_model:
+            if asset_model is None:
                 continue
-            if self._resolve_placeholder(obj, container, asset_model):
-                self._import_asset(asset_model)
+            self._resolve_placeholder(obj, container, asset_model)
         self.scene.cleanup_container(container)
         if self.settings.get_import_with_materials():
             for asset in self._collect_assets(objects):
@@ -835,39 +834,32 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         """Resolve an asset by bundled name or by search, caching misses too."""
         parsed = AssetModel.from_string(name)
         key = parsed.scene_key if parsed else name
-        if key in self._assets:
-            return self._assets[key]
+        if key in self._resolved:
+            return self._resolved[key]
         if parsed is None and (not search):
             return None
         asset = self.api.get_asset(parsed) if parsed else None
         if asset is None and (search or parsed):
             asset = self.api.get_asset_by_search(name)
-        self._assets[key] = asset
+        self._resolved[key] = asset
         return asset
 
     def _resolve_placeholder(
         self, obj: JbObjectT, container: JbContainerT, asset_model: AssetModel
-    ) -> JbContainerT | None:
-        files = [file for file in asset_model.files if file.bridge_type == 'model']
+    ) -> None:
+        """Instance the asset a placeholder asks for, importing it when it is missing."""
+        files = asset_model.files_of('model')
         if not files:
-            return None
+            return
         asset_container = self._containers.get(asset_model.scene_key) or self.scene.get_container(
             asset_model
         )
-        created = False
         if not asset_container:
-            for file in files:
-                asset_container = self.scene.create_container(asset_model, file)
-                if self.scene.get_container(asset_model) is None:
-                    self.scene.import_with_temp(cast(str, file.filepath), asset_container)
-            created = True
-        if asset_container is None:
-            return None
-        if self.scene.is_equal_container(asset_container, container):
-            return None
+            asset_container = self._import_container(asset_model, files)
+        if asset_container is None or self.scene.is_equal_container(asset_container, container):
+            return
         self.scene.create_instance(asset_container, asset_model, parent=container, source=obj)
         self.scene.remove_object(obj)
-        return asset_container if created else None
 
 
 # --- jiko_bridge_client.commands.jb_asset_solo ---
@@ -976,11 +968,20 @@ GEOMETRY_FILE = 'geo.usdc'
 MATERIALS_PRIM = 'materials'
 MATERIALS_FILE = 'mtl.usd'
 MATERIAL_PATHS = ('primvars:shop_materialpath', 'shop_materialpath')
+SOCKET_TARGETS = 'jikoBindingTargets'
 ASSET_FIELDS = ('vaultName', 'packName', 'assetName', 'assetType')
 INSTANCES_PRIM = 'instances'
 ASSETS_PRIM = 'assets'
 ASSETS_PARM = 'num_assets'
 ASSET_KIND = 'component'
+ALEMBIC_EXTENSIONS = ('.abc',)
+ALEMBIC_PRIM = 'AlembicRef'
+ALEMBIC_FACESET = 'abcfaceset'
+ALEMBIC_POINTS = 'abcpointcount'
+PACKED_TRANSFORM = 'packedfulltransform'
+PLACEHOLDER_POINTS = 4
+PLACEHOLDER_MATERIAL = 'shop_materialpath'
+PLACEHOLDER_TRANSFORM = 'jiko_transform'
 
 # --- jiko_bridge_houdini.jb_utils ---
 
@@ -1214,6 +1215,52 @@ class JbStandardNodeMaterial(JbBaseNodeMaterial):
         )
 
 
+# --- jiko_bridge_houdini.materials.jb_material_importer ---
+
+# Import texture channels into a per-asset MaterialX USD layer.
+
+material_import_logger = get_logger('jiko_bridge_houdini.materials.jb_material_importer')
+
+
+class JbMaterialImporter(JbMaterialImporterBase):
+    """Use USD shader prims instead of constructing a Houdini node network."""
+
+    def __init__(self, source: 'JbSource', scene: 'JbSceneBase'):
+        self.source = source
+        self.scene = scene
+        self._standard = JbStandardNodeMaterial()
+
+    def get_material_name(self, material: 'JbMaterial') -> 'str | None':
+        """The prim name of the material, which is its identity on the stage."""
+        if not material:
+            return None
+        return material.GetName()
+
+    def set_material_name(self, material: 'JbMaterial', name: 'str') -> 'None':
+        """Name the material placeholder after the asset it resolved to."""
+        if material:
+            self.scene.rename_prim(material, Tf.MakeValidIdentifier(name))
+
+    def import_material(self, asset: 'AssetModel', file: 'AssetFile') -> 'JbMaterial | None':
+        """Add one texture channel and save it in mtl.usd next to the asset layer."""
+        if not file.asset_type or not file.filepath:
+            material_import_logger.error('Material file is missing type or path')
+            return None
+        channel = file.asset_type.lower()
+        if not callable(getattr(self._standard, f'_wire_{channel}', None)):
+            material_import_logger.warning('Unsupported material channel: %s', channel)
+            return None
+        with self.scene.layer_source(asset, MATERIALS_FILE) as stage:
+            name = asset.scene_key
+            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
+            UsdGeom.Scope.Define(stage, scope)
+            material = UsdShade.Material.Define(
+                stage, scope.AppendChild(Tf.MakeValidIdentifier(name))
+            )
+            self._standard.apply_channel(material, channel, source_path(file.filepath))
+        return material.GetPrim()
+
+
 # --- jiko_bridge_houdini.utils.jb_utils_params ---
 
 
@@ -1266,7 +1313,7 @@ def asset_cache_file(node: hou.OpNode, asset: AssetModel) -> Optional[str]:
     base = absolute_path(root.evalAsString()) if root is not None else ''
     if not base:
         return None
-    name = f'{asset.pack_name}__{asset.asset_name}'
+    name = asset.scene_key
     return '/'.join(
         (
             part
@@ -1295,8 +1342,7 @@ class JbSceneObjects(JbSceneBase):
 
     node: hou.OpNode
     settings: JbSettings
-    _containers: dict[str, Usd.Stage]
-    _material_assets: dict[str, str]
+    _containers: dict[AssetModel, Usd.Stage]
 
     @staticmethod
     def container_root(container: JbContainer) -> str:
@@ -1308,17 +1354,10 @@ class JbSceneObjects(JbSceneBase):
         return container.GetRootLayer().identifier
 
     def _save_container(self, container: JbContainer) -> None:
-        """Write the layer of one container to disk when it changed."""
-        layer = container.GetRootLayer()
-        if not layer.dirty:
-            return
-        if not layer.Save():
-            raise hou.NodeError(f'Cannot save asset layer: {layer.identifier}')
-
-    def _save_layers(self) -> None:
-        """Write all opened asset layers, including geometry and material layers."""
-        for container in self._containers.values():
-            self._save_container(container)
+        """Write every layer of one container that changed."""
+        for layer in container.GetLayerStack():
+            if layer.dirty and (not layer.Save()):
+                raise hou.NodeError(f'Cannot save asset layer: {layer.identifier}')
 
     @staticmethod
     def _set_layer_metrics(layer: Sdf.Layer) -> None:
@@ -1330,13 +1369,8 @@ class JbSceneObjects(JbSceneBase):
         layer.timeCodesPerSecond = hou.fps()
 
     @staticmethod
-    def _reference(prim: Usd.Prim, source_file: str, source_path: str) -> None:
-        """Reference one prim of a layer onto a prim of the stage that needs it.
-
-        The path is authored relative to the layer holding the referencing prim,
-        so a cache keeps working when it is moved as a whole. A prim is
-        referenced once, so repeated passes over the same geometry are safe.
-        """
+    def reference(prim: Usd.Prim, source_file: str, source_path: str) -> None:
+        """Reference one prim of a layer onto a prim of the stage that needs it."""
         if prim.HasAuthoredReferences():
             return
         directory = os.path.dirname(prim.GetStage().GetRootLayer().identifier)
@@ -1357,14 +1391,10 @@ class JbSceneObjects(JbSceneBase):
         else:
             imageable.MakeInvisible()
 
-    def recorded_assets(self) -> list[AssetModel]:
-        """Every asset the node records, in parameter order."""
-        return node_assets(self.node)
-
     def get_selection(self) -> list[JbData]:
         """One container per complete asset entry of the node."""
         containers: list[JbData] = []
-        for asset in self.recorded_assets():
+        for asset in node_assets(self.node):
             container = self.get_container(asset)
             containers.append(container if container is not None else self.create_container(asset))
         return containers
@@ -1403,74 +1433,34 @@ class JbSceneObjects(JbSceneBase):
                 prim.SetInstanceable(False)
         container.OverridePrim(obj.GetPath()).SetActive(False)
 
-    def get_materials_from_objects(self, objects) -> list[JbMaterial]:
-        """Read the materials the geometry carries as the subsets of its meshes."""
-        materials: dict[tuple[str, str], JbMaterial] = {}
-        for obj in objects:
-            if not isinstance(obj, Usd.Prim) or not obj:
-                continue
-            for prim in self._material_prims(obj):
-                key = (obj.GetStage().GetRootLayer().identifier, str(prim.GetPath()))
-                materials.setdefault(key, prim)
-        return list(materials.values())
+    def rename_prim(self, prim: Usd.Prim, name: str) -> None:
+        """Move the spec of one prim onto a new name in the layer that holds it."""
+        if not prim or not prim.IsValid() or prim.GetName() == name:
+            return
+        path = prim.GetPath()
+        edit = Sdf.BatchNamespaceEdit()
+        edit.Add(path, path.GetParentPath().AppendChild(name))
+        if not prim.GetStage().GetRootLayer().Apply(edit):
+            raise hou.NodeError(f'Cannot rename the placeholder: {path}')
 
-    def _material_prims(self, obj: Usd.Prim) -> list[Usd.Prim]:
-        """The prims of one object that name a material: its subsets, or a bound material."""
-        if not obj.IsA('Mesh'):
-            return []
-        subsets = self._subsets(obj)
-        if subsets:
-            return list(subsets)
-        bound, _ = UsdShade.MaterialBindingAPI(obj).ComputeBoundMaterial()
-        return [bound.GetPrim()] if bound else []
+    def get_materials_from_objects(self, objects) -> list[JbMaterial]:
+        """Read the material placeholders the containers of the given objects hold."""
+        materials: list[JbMaterial] = []
+        for container in self.get_containers_from_objects(objects):
+            root = self.container_root(container)
+            scope = container.GetPrimAtPath(f'{root}/{MATERIALS_PRIM}')
+            if not scope:
+                continue
+            materials.extend(
+                (prim for prim in scope.GetChildren() if prim.HasRelationship(SOCKET_TARGETS))
+            )
+        return materials
 
     @staticmethod
     def _subsets(obj: Usd.Prim) -> list[Usd.Prim]:
         """The material subsets of one mesh, in the order they were authored."""
         binding = UsdShade.MaterialBindingAPI(obj)
         return [subset.GetPrim() for subset in binding.GetMaterialBindSubsets()]
-
-    def primvar_to_subset(self, root: Usd.Prim) -> None:
-        """Keep the per-face material of the geometry as one subset per material.
-
-        The material path is face-varying, so one mesh can name a different
-        material per polygon; each name becomes the subset of the faces using it.
-        """
-        for mesh in Usd.PrimRange(root):
-            if not mesh.IsA('Mesh') or mesh.IsInstanceProxy():
-                continue
-            names: list[str] = []
-            for attribute_name in MATERIAL_PATHS:
-                attribute = mesh.GetAttribute(attribute_name)
-                value = attribute.Get() if attribute else None
-                if value is None:
-                    continue
-                values = [value] if isinstance(value, str) else list(value)
-                names = [str(item).rsplit('/', 1)[-1] for item in values if item]
-                break
-            if not names:
-                continue
-            geometry = UsdGeom.Mesh(mesh)
-            size = geometry.GetFaceCount()
-            if len(names) == 1 and size > 1:
-                names = names * size
-            faces: dict[str, list[int]] = {}
-            for index, name in enumerate(names[:size]):
-                faces.setdefault(Tf.MakeValidIdentifier(name), []).append(index)
-            if not faces:
-                continue
-            for subset_name, indices in faces.items():
-                UsdGeom.Subset.CreateGeomSubset(
-                    geometry,
-                    subset_name,
-                    UsdGeom.Tokens.face,
-                    indices,
-                    UsdShade.Tokens.materialBind,
-                )
-            for attribute_name in MATERIAL_PATHS:
-                attribute = mesh.GetAttribute(attribute_name)
-                if attribute:
-                    attribute.Set(Sdf.ValueBlock())
 
     def move_objects_to_container(self, _objects: list[JbObject], _container: JbContainer) -> None:
         """Houdini places its objects by prim path instead of re-parenting them."""
@@ -1489,111 +1479,10 @@ class JbSceneObjects(JbSceneBase):
 class JbSceneContainer(JbSceneObjects):
     """Houdini implementation of asset container operations."""
 
-    def merge_duplicates_materials(self, _material: JbMaterial) -> None:
-        """One prim per material name in a layer, so a duplicate cannot be authored."""
-
-    def assign_material(self, material: JbMaterial, name: str) -> None:
-        """Keep the asset one prim of the scene was resolved to."""
-        self._material_assets[str(material.GetPath())] = name
-
-    def bind_materials(self) -> None:
-        """Bind the material of every open asset layer to the geometry naming it.
-
-        A material is addressed by the layer holding it and the name of its
-        asset, so the binding stands before that layer holds anything.
-        """
-        for path, container in list(self._containers.items()):
-            self._bind_container_material(container)
-            if not path.endswith(MATERIALS_FILE):
-                continue
-            asset = self.get_asset_data_from_container(container)
-            if asset is not None:
-                self._bind_named_material(container, f'{asset.pack_name}__{asset.asset_name}')
-
-    def _bind_container_material(self, container: JbContainer) -> None:
-        """Bind the material of an asset to the geometry of its own container."""
-        asset = self.get_asset_data_from_container(container)
-        if asset is None:
-            return
-        path = asset_cache_file(self.node, asset)
-        stage = self._containers.get(path) if path else None
-        if stage is None:
-            return
-        root = self.container_root(stage)
-        name = f'{asset.pack_name}__{asset.asset_name}'
-        material = UsdShade.Material.Get(
-            stage, f'{root}/{MATERIALS_PRIM}/{Tf.MakeValidIdentifier(name)}'
-        )
-        geometry = stage.GetPrimAtPath(self.geometry_path(root))
-        if material and geometry:
-            UsdShade.MaterialBindingAPI.Apply(geometry).Bind(material)
-
-    def _bind_named_material(self, source: JbContainer, name: str) -> None:
-        """Bind the material one open layer holds to the geometry that names it."""
-        for obj in self.walk(list(self._containers.values())):
-            if not isinstance(obj, Usd.Prim) or not obj or (not obj.IsA('Mesh')):
-                continue
-            targets = self._binding_targets(obj, name)
-            if not targets:
-                continue
-            stage = obj.GetStage()
-            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
-            UsdGeom.Scope.Define(stage, scope)
-            material = UsdShade.Material.Define(
-                stage, scope.AppendChild(Tf.MakeValidIdentifier(name))
-            )
-            self._reference_material(material, source, name)
-            for prefix in obj.GetPath().GetPrefixes():
-                ancestor = stage.GetPrimAtPath(prefix)
-                if ancestor and ancestor.IsInstance():
-                    ancestor.SetInstanceable(False)
-            for target in targets:
-                UsdShade.MaterialBindingAPI.Apply(target).Bind(material)
-
-    def _reference_material(
-        self, material: UsdShade.Material, source: JbContainer, name: str
-    ) -> None:
-        """Keep the layer holding one material on the stage that binds it.
-
-        A layer the stage already composes needs no reference: its material is
-        there through the stack, and referencing it again would be a cycle.
-        """
-        prim = material.GetPrim()
-        source_file = source.GetRootLayer().identifier
-        if any((layer.identifier == source_file for layer in prim.GetStage().GetUsedLayers())):
-            return
-        path = f'{self.container_root(source)}/{MATERIALS_PRIM}/{Tf.MakeValidIdentifier(name)}'
-        self._reference(prim, source_file, path)
-
-    def _subset_material(self, subset: Usd.Prim) -> str:
-        """The material a subset names: the asset it resolved to, or its own name."""
-        return self._material_assets.get(str(subset.GetPath()), subset.GetName())
-
-    def _binding_targets(self, obj: Usd.Prim, name: str) -> list[Usd.Prim]:
-        """The prims a material of that name binds to: the mesh, or its subsets of the name.
-
-        A mesh binds one material; several materials need one subset per material,
-        each covering the faces the geometry keeps for it.
-        """
-        subsets = self._subsets(obj)
-        if not subsets:
-            bound, _ = UsdShade.MaterialBindingAPI(obj).ComputeBoundMaterial()
-            if bound and bound.GetPrim().GetName() == name:
-                return [obj]
-            return []
-        matching = [subset for subset in subsets if self._subset_material(subset) == name]
-        if len(subsets) == 1:
-            return [obj] if matching else []
-        return matching
-
     @staticmethod
     def prim_name(source: str) -> str:
         """Prim name of one source file inside an asset container."""
         return Tf.MakeValidIdentifier(os.path.splitext(os.path.basename(source))[0])
-
-    def asset_root(self, asset: AssetModel) -> str:
-        """Root prim of one asset: the container every layer of that asset owns."""
-        return f'/{Tf.MakeValidIdentifier(self.container_name(asset))}'
 
     def set_asset_data(self, container, asset, file=None) -> None:
         """Keep the asset identity on the container prim of its own layer."""
@@ -1621,11 +1510,41 @@ class JbSceneContainer(JbSceneObjects):
         path = asset_cache_file(self.node, asset)
         if self.settings.override or not path or (not os.path.isfile(path)):
             return None
-        container = self.asset_stage(asset)
+        container = self._containers.get(asset)
+        if container is None:
+            layer = Sdf.Layer.FindOrOpen(path)
+            if layer is None:
+                return None
+            container = Usd.Stage.Open(layer)
+            self._containers[asset] = container
         return container if self._has_models(container) else None
 
     def create_container(self, asset, file=None) -> JbContainer:
-        container = self.asset_stage(asset)
+        path = asset_cache_file(self.node, asset)
+        if not path:
+            raise hou.NodeError(f'The asset has no cache file: {asset.asset_name!r}')
+        container = self._containers.get(asset)
+        if container is None:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            layer = Sdf.Layer.Find(path)
+            if layer is None:
+                layer = (
+                    Sdf.Layer.FindOrOpen(path)
+                    if os.path.isfile(path)
+                    else Sdf.Layer.CreateNew(path)
+                )
+            if layer is None:
+                raise hou.NodeError(f'Cannot open asset layer: {path}')
+            if self.settings.override or not layer.rootPrims:
+                layer.Clear()
+                self._set_layer_metrics(layer)
+            container = Usd.Stage.Open(layer)
+            self._containers[asset] = container
+        prim = self._ensure_prim(
+            container, f'/{Tf.MakeValidIdentifier(self.container_name(asset))}'
+        )
+        if container.GetDefaultPrim() != prim:
+            container.SetDefaultPrim(prim)
         self.set_asset_data(container, asset, file)
         return container
 
@@ -1702,43 +1621,37 @@ class JbSceneContainer(JbSceneObjects):
         prim = container.GetPrimAtPath(geometry)
         return bool(prim) and bool(prim.GetChildren())
 
-    def asset_stage(self, asset: AssetModel, filename: str | None = None) -> JbContainer:
-        """Open an asset layer through the shared cache and initialise its root.
-
-        A filename selects a sibling layer, such as mtl.usd, and composes it
-        into the main asset layer. Override clears each layer once per import.
-        """
-        path = asset_cache_file(self.node, asset)
-        if not path:
-            raise hou.NodeError(f'The asset has no cache file: {asset.asset_name!r}')
-        if filename is not None:
-            path = os.path.join(os.path.dirname(path), filename).replace('\\', '/')
-        container = self._containers.get(path)
-        if container is None:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            layer = Sdf.Layer.Find(path)
-            if layer is None:
-                layer = (
-                    Sdf.Layer.FindOrOpen(path)
-                    if os.path.isfile(path)
-                    else Sdf.Layer.CreateNew(path)
-                )
-            if layer is None:
-                raise hou.NodeError(f'Cannot open asset layer: {path}')
-            if self.settings.override or not layer.rootPrims:
-                layer.Clear()
-                self._set_layer_metrics(layer)
-            container = Usd.Stage.Open(layer)
-            self._containers[path] = container
-        prim = self._ensure_prim(container, self.asset_root(asset))
-        if container.GetDefaultPrim() != prim:
-            container.SetDefaultPrim(prim)
-        self.set_asset_data(container, asset)
-        if filename is not None:
-            layer = self.asset_stage(asset).GetRootLayer()
-            if filename not in layer.subLayerPaths:
-                layer.subLayerPaths.append(filename)
-        return container
+    def bind_materials(self, container: JbContainer) -> None:
+        """Bind every material placeholder of one container to what it names."""
+        root = self.container_root(container)
+        scope = container.GetPrimAtPath(f'{root}/{MATERIALS_PRIM}')
+        if not scope:
+            return
+        for socket in scope.GetChildren():
+            if not socket.HasRelationship(SOCKET_TARGETS):
+                continue
+            provider = next(
+                (
+                    stage
+                    for key, stage in self._containers.items()
+                    if Tf.MakeValidIdentifier(key.scene_key) == socket.GetName()
+                ),
+                None,
+            )
+            if provider is None:
+                continue
+            source_file = os.path.join(
+                os.path.dirname(provider.GetRootLayer().identifier), MATERIALS_FILE
+            ).replace('\\', '/')
+            if not os.path.isfile(source_file):
+                continue
+            prim_path = f'{self.container_root(provider)}/{MATERIALS_PRIM}/{socket.GetName()}'
+            material = UsdShade.Material.Define(container, socket.GetPath())
+            self.reference(socket, source_file, prim_path)
+            for target in socket.GetRelationship(SOCKET_TARGETS).GetTargets():
+                prim = container.GetPrimAtPath(target)
+                if prim:
+                    UsdShade.MaterialBindingAPI.Apply(prim).Bind(material)
 
 
 # --- jiko_bridge_houdini.scene.jb_scene_instance ---
@@ -1746,6 +1659,7 @@ class JbSceneContainer(JbSceneObjects):
 FBX_TRANSLATION = 'primvars:fbx_translation'
 FBX_ROTATION = 'primvars:fbx_rotation'
 FBX_SCALE = 'primvars:fbx_scale'
+TRANSFORM_PRIMVAR = f'primvars:{PLACEHOLDER_TRANSFORM}'
 VECTOR_TYPES = (Gf.Vec2f, Gf.Vec3f, Gf.Vec4f, Gf.Vec2d, Gf.Vec3d, Gf.Vec4d)
 
 
@@ -1772,21 +1686,14 @@ class JbSceneInstance(JbSceneContainer):
         return values[0] if values else None
 
     def placeholder_transform(self, prim: Usd.Prim, time: Usd.TimeCode) -> list[float]:
-        """Placement of a placeholder: the FBX point data when present, else its xform."""
-        translation = self._primvar(prim, FBX_TRANSLATION, time)
-        if translation is None:
-            matrix = UsdGeom.XformCache(time).GetLocalToWorldTransform(prim)
-            return [float(matrix[row, column]) for row in range(4) for column in range(4)]
-        rotation = self._primvar(prim, FBX_ROTATION, time) or (0.0, 0.0, 0.0)
-        scale = self._primvar(prim, FBX_SCALE, time) or (1.0, 1.0, 1.0)
-        transform = hou.hmath.buildTransform(
-            {
-                'translate': tuple((float(value) for value in translation)),
-                'rotate': tuple((math.degrees(float(value)) for value in rotation)),
-                'scale': tuple((float(value) for value in scale)),
-            }
-        )
-        return list(transform.asTuple())
+        """Placement of a placeholder: its transform matrix, else its local xform."""
+        attribute = prim.GetAttribute(TRANSFORM_PRIMVAR)
+        value = attribute.Get(time) if attribute else None
+        if value is not None:
+            rows = value if isinstance(value, Gf.Matrix4d) else (value,)
+            return [float(item) for row in rows for item in row]
+        matrix = UsdGeom.XformCache(time).GetLocalToWorldTransform(prim)
+        return [float(matrix[row, column]) for row in range(4) for column in range(4)]
 
     def get_names_from_placeholder(self, obj) -> list[str]:
         """The asset names a placeholder asks for; a container asks for nothing."""
@@ -1844,6 +1751,41 @@ class JbSceneTemp(JbSceneInstance):
     _temp: Optional[Usd.Stage]
     _temp_layer: Optional[str]
 
+    @property
+    def _temp_stage(self) -> Usd.Stage:
+        """The temporary stage of the running import, which must be open."""
+        if self._temp is None:
+            raise hou.NodeError('A model import needs a temporary scene.')
+        return self._temp
+
+    def asset_layer(self, asset: AssetModel, file_name: str) -> Sdf.Layer:
+        """One named layer of an asset, kept next to the root layer of that asset."""
+        root = self.create_container(asset).GetRootLayer()
+        path = os.path.join(os.path.dirname(root.identifier), file_name).replace('\\', '/')
+        layer = Sdf.Layer.Find(path)
+        if layer is None:
+            layer = (
+                Sdf.Layer.FindOrOpen(path) if os.path.isfile(path) else Sdf.Layer.CreateNew(path)
+            )
+        if layer is None:
+            raise hou.NodeError(f'Cannot open asset layer: {path}')
+        if file_name not in root.subLayerPaths:
+            root.subLayerPaths.append(file_name)
+            if self.settings.override and layer.rootPrims:
+                layer.Clear()
+        return layer
+
+    @contextmanager
+    def layer_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
+        """Author into one named layer of an asset, then return to its root layer."""
+        stage = self.create_container(asset)
+        target = stage.GetEditTarget()
+        stage.SetEditTarget(Usd.EditTarget(self.asset_layer(asset, file_name)))
+        try:
+            yield stage
+        finally:
+            stage.SetEditTarget(target)
+
     @contextmanager
     def temp_source(self, debug: bool = False) -> Generator[Usd.Stage, None, None]:
         """Swap in the isolated in-memory stage one model file is converted in."""
@@ -1877,8 +1819,79 @@ class JbSceneTemp(JbSceneInstance):
             if root.GetName() == 'HoudiniLayerInfo':
                 continue
             prim = container.DefinePrim(f'{parent}/{root.GetName()}')
-            self._reference(prim, source, str(root.GetPath()))
+            self.reference(prim, source, str(root.GetPath()))
             self.primvar_to_subset(prim)
+            self.create_sockets(prim)
+
+    def primvar_to_subset(self, root: Usd.Prim) -> None:
+        """Keep the per-face material of the geometry as one subset per material."""
+        for mesh in Usd.PrimRange(root):
+            if not mesh.IsA('Mesh') or mesh.IsInstanceProxy():
+                continue
+            names: list[str] = []
+            for attribute_name in MATERIAL_PATHS:
+                attribute = mesh.GetAttribute(attribute_name)
+                value = attribute.Get() if attribute else None
+                if value is None:
+                    continue
+                values = [value] if isinstance(value, str) else list(value)
+                names = [str(item).rsplit('/', 1)[-1] for item in values if item]
+                break
+            if not names:
+                continue
+            geometry = UsdGeom.Mesh(mesh)
+            size = geometry.GetFaceCount()
+            if len(names) == 1 and size > 1:
+                names = names * size
+            faces: dict[str, list[int]] = {}
+            for index, name in enumerate(names[:size]):
+                faces.setdefault(Tf.MakeValidIdentifier(name), []).append(index)
+            if not faces:
+                continue
+            for subset_name, indices in faces.items():
+                UsdGeom.Subset.CreateGeomSubset(
+                    geometry,
+                    subset_name,
+                    UsdGeom.Tokens.face,
+                    indices,
+                    UsdShade.Tokens.materialBind,
+                )
+            for attribute_name in MATERIAL_PATHS:
+                attribute = mesh.GetAttribute(attribute_name)
+                if attribute:
+                    attribute.Set(Sdf.ValueBlock())
+
+    def create_sockets(self, root: Usd.Prim) -> None:
+        """Author one placeholder per material the geometry of a container asks for."""
+        for mesh in Usd.PrimRange(root):
+            if not mesh.IsA('Mesh') or mesh.IsInstanceProxy():
+                continue
+            for name, targets in self._socket_targets(mesh).items():
+                socket = self._socket(mesh.GetStage(), name)
+                relationship = socket.GetRelationship(SOCKET_TARGETS) or socket.CreateRelationship(
+                    SOCKET_TARGETS, custom=True
+                )
+                paths = list(relationship.GetTargets())
+                for target in targets:
+                    if target.GetPath() not in paths:
+                        paths.append(target.GetPath())
+                relationship.SetTargets(paths)
+
+    def _socket(self, container: JbContainer, name: str) -> Usd.Prim:
+        """The placeholder of one material under the materials scope of a container."""
+        root = self.container_root(container)
+        UsdGeom.Scope.Define(container, f'{root}/{MATERIALS_PRIM}')
+        return container.DefinePrim(f'{root}/{MATERIALS_PRIM}/{Tf.MakeValidIdentifier(name)}')
+
+    def _socket_targets(self, mesh: Usd.Prim) -> dict[str, list[Usd.Prim]]:
+        """The prims every material named by one mesh binds to."""
+        subsets = self._subsets(mesh)
+        if not subsets:
+            bound, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
+            return {bound.GetPrim().GetName(): [mesh]} if bound else {}
+        if len(subsets) == 1:
+            return {subsets[0].GetName(): [mesh]}
+        return {subset.GetName(): [subset] for subset in subsets}
 
 
 # --- jiko_bridge_houdini.utils.jb_utils_fbx ---
@@ -1985,44 +1998,122 @@ class JbSceneFile(JbSceneTemp):
 
     def import_file(self, file_path: str) -> bool:
         """Convert one model file into the temporary scene of the running import."""
-        stage = self._temp
-        if stage is None:
-            raise hou.NodeError('A model import needs a temporary scene.')
         source = source_path(file_path)
         suffix = Path(source).suffix.lower()
-        if suffix not in CONVERTED_EXTENSIONS:
-            self.message(
-                f"Cannot import {source}: {suffix or 'no extension'} is not a convertible format"
-            )
-            return False
-        geometry = hou.Geometry()
-        geometry.loadFromFile(source)
-        units = self._file_units(source, suffix)
-        if units != 1.0:
-            geometry.transform(hou.hmath.buildScale(units, units, units))
-        layer_id = hou.lop.addLockedGeometry(self.prim_name(source), geometry)
-        self._temp_layer = layer_id
-        stage.GetRootLayer().subLayerPaths.append(layer_id)
-        self._scale_translations(stage, units)
-        return True
-
-    def _scale_translations(self, stage: Usd.Stage, units: float) -> None:
-        """Bake the source units into the FBX translations of one converted geometry."""
-        if units == 1.0:
-            return
-        for prim in stage.Traverse():
-            attribute = prim.GetAttribute(FBX_TRANSLATION)
-            value = attribute.Get() if attribute else None
-            if value is None:
-                continue
-            if isinstance(value, VECTOR_TYPES):
-                attribute.Set(value * units)
-            else:
-                attribute.Set([item * units for item in value])
+        if suffix in ALEMBIC_EXTENSIONS:
+            return self._import_alembic(source)
+        if suffix in CONVERTED_EXTENSIONS:
+            return self._import_fbx(file_path)
+        self.message(
+            f"Cannot import {source}: {suffix or 'no extension'} is not a convertible format"
+        )
+        return False
 
     def _import_fbx(self, file_path: str) -> bool:
-        """Import one FBX source through the common model path."""
-        return self.import_file(file_path)
+        """Bake the units of one FBX source into its geometry and its placeholders."""
+        source = source_path(file_path)
+        geometry = self._load_geometry(source)
+        if geometry is None:
+            return False
+        units = self._file_units(source, Path(source).suffix.lower())
+        if units != 1.0:
+            geometry.transform(hou.hmath.buildScale(units, units, units))
+        self._lock_geometry(source, geometry)
+        self._fbx_placeholders(units)
+        return True
+
+    def _fbx_placeholders(self, units: float) -> None:
+        """Bake the placement attributes of every FBX placeholder into one transform matrix."""
+        time = Usd.TimeCode.Default()
+        for prim in self._temp_stage.Traverse():
+            if not prim.IsA(UsdGeom.Mesh):
+                continue
+            points = UsdGeom.Mesh(prim).GetPointsAttr().Get(time)
+            if points is None or len(points) != PLACEHOLDER_POINTS:
+                continue
+            translation = self._primvar(prim, FBX_TRANSLATION, time)
+            if translation is None:
+                continue
+            rotation = self._primvar(prim, FBX_ROTATION, time) or (0.0, 0.0, 0.0)
+            scale = self._primvar(prim, FBX_SCALE, time) or (1.0, 1.0, 1.0)
+            transform = hou.hmath.buildTransform(
+                {
+                    'translate': tuple((float(value) * units for value in translation)),
+                    'rotate': tuple((math.degrees(float(value)) for value in rotation)),
+                    'scale': tuple((float(value) for value in scale)),
+                }
+            )
+            prim.CreateAttribute(
+                f'primvars:{PLACEHOLDER_TRANSFORM}', Sdf.ValueTypeNames.Matrix4d, custom=True
+            ).Set(Gf.Matrix4d(*transform.asTuple()))
+
+    def _import_alembic(self, source: str) -> bool:
+        """Convert an Alembic file, marking the quads its placeholders ask for."""
+        geometry = self._load_geometry(source)
+        if geometry is None:
+            return False
+        self._alembic_placeholders(source, geometry)
+        return True
+
+    def _alembic_placeholders(self, source: str, geometry: hou.Geometry) -> None:
+        """Mark the quad of every Alembic placeholder with its asset name and matrix."""
+        markers = []
+        for prim in geometry.prims():
+            if prim.type().name() != ALEMBIC_PRIM:
+                continue
+            if prim.intrinsicValue(ALEMBIC_POINTS) != PLACEHOLDER_POINTS:
+                continue
+            prim.geometry()
+            name = str(prim.intrinsicValue(ALEMBIC_FACESET))
+            if not name:
+                continue
+            matrix = hou.Matrix4(prim.intrinsicValue(PACKED_TRANSFORM))
+            markers.append((matrix.extractTranslates(), name, matrix))
+        self._lock_geometry(source, geometry)
+        cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+        for center, name, matrix in markers:
+            quad = None
+            for candidate in self._temp_stage.Traverse():
+                if not candidate.IsA(UsdGeom.Mesh):
+                    continue
+                points = UsdGeom.Mesh(candidate).GetPointsAttr().Get()
+                if points is None or len(points) != PLACEHOLDER_POINTS:
+                    continue
+                middle = Gf.Vec3d(
+                    *(
+                        sum((float(point[axis]) for point in points)) / len(points)
+                        for axis in range(3)
+                    )
+                )
+                world = cache.GetLocalToWorldTransform(candidate).Transform(middle)
+                if all((abs(world[axis] - center[axis]) < 0.01 for axis in range(3))):
+                    quad = candidate
+                    break
+            if quad is None:
+                self.message(f'Cannot find the quad of placeholder: {name}')
+                continue
+            quad.CreateAttribute(
+                f'primvars:{PLACEHOLDER_MATERIAL}', Sdf.ValueTypeNames.String, custom=True
+            ).Set(name)
+            quad.CreateAttribute(
+                f'primvars:{PLACEHOLDER_TRANSFORM}', Sdf.ValueTypeNames.Matrix4d, custom=True
+            ).Set(Gf.Matrix4d(*matrix.asTuple()))
+
+    def _load_geometry(self, source: str) -> hou.Geometry | None:
+        """Geometry of one convertible file, or None when the file cannot be read."""
+        geometry = hou.Geometry()
+        try:
+            geometry.loadFromFile(source)
+        except hou.OperationFailed:
+            self.message(f'Cannot read model file: {source}')
+            return None
+        return geometry
+
+    def _lock_geometry(self, source: str, geometry: hou.Geometry) -> None:
+        """Lock one geometry into the temporary scene, behind its own sublayer."""
+        layer_id = hou.lop.addLockedGeometry(self.prim_name(source), geometry)
+        self._temp_layer = layer_id
+        self._temp_stage.GetRootLayer().subLayerPaths.append(layer_id)
 
     def export_file(self, _ext):
         """Houdini has no asset export yet."""
@@ -2049,19 +2140,23 @@ class JbSceneFile(JbSceneTemp):
 class JbScene(JbSceneFile):
     """Houdini implementation of jb_scene operations."""
 
+    materials: JbMaterialImporter
+
     def __init__(self, source: JbSource):
         self.node = source
         self.settings = JbSettings(source)
+        self.materials = JbMaterialImporter(source, self)
         self._containers = {}
-        self._material_assets = {}
         self._temp = None
         self._temp_layer = None
-        self.messages.clear()
 
-    def finish_asset(self, _container: JbContainer) -> None:
-        """Bind the materials of one finished asset, then write every layer."""
-        self.bind_materials()
-        self._save_layers()
+    def finish_asset(self, asset: AssetModel) -> None:
+        """Place the materials of the container, then write the layers of the asset."""
+        container = self._containers.get(asset)
+        if container is None:
+            return
+        self.bind_materials(container)
+        self._save_container(container)
 
     @property
     def source(self) -> JbSource:
@@ -2090,51 +2185,6 @@ class JbScene(JbSceneFile):
         return hou.hipFile.path()
 
 
-# --- jiko_bridge_houdini.materials.jb_material_importer ---
-
-# Import texture channels into a per-asset MaterialX USD layer.
-
-material_import_logger = get_logger('jiko_bridge_houdini.materials.jb_material_importer')
-
-
-class JbMaterialImporter(JbMaterialImporterBase):
-    """Use USD shader prims instead of constructing a Houdini node network."""
-
-    def __init__(self, source: JbSource, scene: JbScene | None = None):
-        self.source = source
-        self.scene = scene if scene is not None else JbScene(source)
-        self._standard = JbStandardNodeMaterial()
-
-    def get_material_name(self, material: JbMaterial) -> str | None:
-        """The prim name of the material, which is its identity on the stage."""
-        if not material:
-            return None
-        return material.GetName()
-
-    def set_material_name(self, material: JbMaterial, name: str) -> None:
-        """Keep the asset a prim of the scene was resolved to."""
-        if material:
-            self.scene.assign_material(material, name)
-
-    def import_material(self, asset: AssetModel, file: AssetFile) -> JbMaterial | None:
-        """Add one texture channel and save it in mtl.usd next to the asset layer."""
-        if not file.asset_type or not file.filepath:
-            material_import_logger.error('Material file is missing type or path')
-            return None
-        channel = file.asset_type.lower()
-        if not callable(getattr(self._standard, f'_wire_{channel}', None)):
-            material_import_logger.warning('Unsupported material channel: %s', channel)
-            return None
-        stage = self.scene.asset_stage(asset, MATERIALS_FILE)
-        name = f'{asset.pack_name}__{asset.asset_name}'
-        scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
-        UsdGeom.Scope.Define(stage, scope)
-        material = UsdShade.Material.Define(stage, scope.AppendChild(Tf.MakeValidIdentifier(name)))
-        self._standard.apply_channel(material, channel, source_path(file.filepath))
-        self.scene.finish_asset(stage)
-        return material.GetPrim()
-
-
 # --- jiko_bridge_houdini.jb_commands ---
 
 # Commands of the Houdini plugin: the shared workflows bound to this node.
@@ -2144,7 +2194,6 @@ class JbAssetImporter(JbAssetImporterBase):
     """Handles importing assets from Jiko Bridge into the node."""
 
     scene_class = JbScene
-    materials_class = JbMaterialImporter
     settings_class = JbSettings
 
 

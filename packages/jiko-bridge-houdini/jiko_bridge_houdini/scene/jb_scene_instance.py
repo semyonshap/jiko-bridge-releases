@@ -1,14 +1,13 @@
-import math
 from typing import Any, Optional
 
-import hou
-from jiko_bridge_houdini.jb_types import INSTANCES_PRIM, JbObject
+from jiko_bridge_houdini.jb_types import INSTANCES_PRIM, PLACEHOLDER_TRANSFORM, JbObject
 from jiko_bridge_houdini.scene.jb_scene_container import JbSceneContainer
 from pxr import Gf, Usd, UsdGeom
 
 FBX_TRANSLATION = "primvars:fbx_translation"
 FBX_ROTATION = "primvars:fbx_rotation"
 FBX_SCALE = "primvars:fbx_scale"
+TRANSFORM_PRIMVAR = f"primvars:{PLACEHOLDER_TRANSFORM}"
 VECTOR_TYPES = (Gf.Vec2f, Gf.Vec3f, Gf.Vec4f, Gf.Vec2d, Gf.Vec3d, Gf.Vec4d)
 
 
@@ -35,21 +34,14 @@ class JbSceneInstance(JbSceneContainer):
         return values[0] if values else None
 
     def placeholder_transform(self, prim: Usd.Prim, time: Usd.TimeCode) -> list[float]:
-        """Placement of a placeholder: the FBX point data when present, else its xform."""
-        translation = self._primvar(prim, FBX_TRANSLATION, time)
-        if translation is None:
-            matrix = UsdGeom.XformCache(time).GetLocalToWorldTransform(prim)
-            return [float(matrix[row, column]) for row in range(4) for column in range(4)]
-        rotation = self._primvar(prim, FBX_ROTATION, time) or (0.0, 0.0, 0.0)
-        scale = self._primvar(prim, FBX_SCALE, time) or (1.0, 1.0, 1.0)
-        transform = hou.hmath.buildTransform(
-            {
-                "translate": tuple(float(value) for value in translation),
-                "rotate": tuple(math.degrees(float(value)) for value in rotation),
-                "scale": tuple(float(value) for value in scale),
-            }
-        )
-        return list(transform.asTuple())
+        """Placement of a placeholder: its transform matrix, else its local xform."""
+        attribute = prim.GetAttribute(TRANSFORM_PRIMVAR)
+        value = attribute.Get(time) if attribute else None
+        if value is not None:
+            rows = value if isinstance(value, Gf.Matrix4d) else (value,)
+            return [float(item) for row in rows for item in row]
+        matrix = UsdGeom.XformCache(time).GetLocalToWorldTransform(prim)
+        return [float(matrix[row, column]) for row in range(4) for column in range(4)]
 
     def get_names_from_placeholder(self, obj) -> list[str]:
         """The asset names a placeholder asks for; a container asks for nothing."""

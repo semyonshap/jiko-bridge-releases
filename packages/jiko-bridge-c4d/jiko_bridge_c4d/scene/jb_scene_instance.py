@@ -26,24 +26,23 @@ class JbSceneInstance(JbSceneContainer):
     def get_names_from_placeholder(self, obj) -> List[str]:
         names = set()
 
-        if not obj.IsInstanceOf(c4d.Opolygon) and obj.GetType() != 1028083:
+        if not obj.IsInstanceOf(c4d.Opolygon) and obj.GetType() != c4d.Oalembicgenerator:
             return []
 
         if obj.IsInstanceOf(c4d.Opolygon) and obj.GetPointCount() != 4:
             return []
 
+        alembic = obj.GetType() == c4d.Oalembicgenerator
+
         for tag in obj.GetTags():
-            if tag.CheckType(c4d.Ttexture):
+            tag_type = tag.GetDataInstance()[c4d.ALEMBIC_REALTAG_TYPE] if alembic else tag.GetType()
+
+            if tag_type == c4d.Ttexture:
                 material = tag[c4d.TEXTURETAG_MATERIAL] if tag.GetType() == c4d.Ttexture else None
                 if material:
                     names.add(material.GetName())
 
-            elif tag.GetType() == 1036433:
-                name = tag.GetName()
-                if name:
-                    names.add(name)
-
-            elif tag.CheckType(c4d.Tpolygonselection):
+            elif tag_type == c4d.Tpolygonselection:
                 selection_name = tag.GetName()
                 if selection_name:
                     names.add(selection_name)

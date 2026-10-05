@@ -32,10 +32,11 @@ JbAssetExporterBase: TypeAlias = JbAssetExporterABC[
 JbAssetSoloBase: TypeAlias = JbAssetSoloABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
 JbMaterialImporterBase: TypeAlias = JbMaterialImporterABC[JbSource, JbMaterial]
 JbSettingsBase: TypeAlias = JbSettingsABC[JbSource, JbContainer]
+
+
 USD_EXTENSIONS = (".usd", ".usda", ".usdc", ".usdz")
 CONVERTED_EXTENSIONS = (".fbx", ".abc")
 MODEL_EXTENSIONS = CONVERTED_EXTENSIONS + USD_EXTENSIONS
-
 
 GEOMETRY_PRIM = "geometry"
 GEOMETRY_FILE = "geo.usdc"
@@ -48,3 +49,12 @@ INSTANCES_PRIM = "instances"
 ASSETS_PRIM = "assets"
 ASSETS_PARM = "num_assets"
 ASSET_KIND = "component"
+
+ALEMBIC_EXTENSIONS = (".abc",)
+ALEMBIC_PRIM = "AlembicRef"
+ALEMBIC_FACESET = "abcfaceset"
+ALEMBIC_POINTS = "abcpointcount"
+PACKED_TRANSFORM = "packedfulltransform"
+PLACEHOLDER_POINTS = 4
+PLACEHOLDER_MATERIAL = "shop_materialpath"
+PLACEHOLDER_TRANSFORM = "jiko_transform"

@@ -12,6 +12,8 @@ from jiko_bridge_houdini.scene.jb_scene_file import JbSceneFile
 class JbScene(JbSceneFile):
     """Houdini implementation of jb_scene operations."""
 
+    materials: JbMaterialImporter
+
     def __init__(self, source: JbSource):
         self.node = source
         self.settings = JbSettings(source)
@@ -19,12 +21,14 @@ class JbScene(JbSceneFile):
         self._containers = {}
         self._temp = None
         self._temp_layer = None
-        self.messages.clear()
 
     def finish_asset(self, asset: AssetModel) -> None:
-        """Place the materials of the import, then write every layer it touched."""
-        self.materials.bind_materials(asset)
-        self._save_layers()
+        """Place the materials of the container, then write the layers of the asset."""
+        container = self._containers.get(asset)
+        if container is None:
+            return
+        self.bind_materials(container)
+        self._save_container(container)
 
     @property
     def source(self) -> JbSource:

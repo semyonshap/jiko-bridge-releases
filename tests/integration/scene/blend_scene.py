@@ -10,7 +10,8 @@ from tests.integration.scene.base_scene import BaseScene
 class Scene(BaseScene):
     """Helper class for managing Blender scene state in integration tests."""
 
-    ADDON_NAME = "jiko_bridge_blend"
+    ADDON_NAME = "jiko_bridge_blend_dev"
+    PLUGIN_MODULE = "jiko_bridge_blend"
 
     def __init__(self):
         self._source = bpy.context
@@ -20,8 +21,8 @@ class Scene(BaseScene):
         return self._source
 
     def import_plugin(self):
-        """Return the enabled add-on bundle."""
-        return importlib.import_module(self.ADDON_NAME)
+        """Return the loaded plugin package of the dev addon."""
+        return importlib.import_module(self.PLUGIN_MODULE)
 
     def call_command(self, operator: str):
         jiko_ops = getattr(bpy.ops, "jiko_bridge", None)
@@ -105,9 +106,8 @@ class Scene(BaseScene):
         self.update()
 
     def ensure_loaded(self) -> None:
-        addon_name = self.ADDON_NAME
         try:
-            importlib.import_module(addon_name)
+            importlib.import_module(self.PLUGIN_MODULE)
         except ImportError as exc:
             raise RuntimeError("Addon is not found in the system.") from exc
 

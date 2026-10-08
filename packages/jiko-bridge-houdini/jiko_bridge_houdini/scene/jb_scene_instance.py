@@ -1,14 +1,8 @@
-from typing import Any, Optional
+from typing import Optional
 
-from jiko_bridge_houdini.jb_types import INSTANCES_PRIM, PLACEHOLDER_TRANSFORM, JbObject
+from jiko_bridge_houdini.jb_types import JbObject
 from jiko_bridge_houdini.scene.jb_scene_container import JbSceneContainer
 from pxr import Gf, Usd, UsdGeom
-
-FBX_TRANSLATION = "primvars:fbx_translation"
-FBX_ROTATION = "primvars:fbx_rotation"
-FBX_SCALE = "primvars:fbx_scale"
-TRANSFORM_PRIMVAR = f"primvars:{PLACEHOLDER_TRANSFORM}"
-VECTOR_TYPES = (Gf.Vec2f, Gf.Vec3f, Gf.Vec4f, Gf.Vec2d, Gf.Vec3d, Gf.Vec4d)
 
 
 class JbSceneInstance(JbSceneContainer):
@@ -16,30 +10,21 @@ class JbSceneInstance(JbSceneContainer):
 
     def instances_path(self, root: str) -> str:
         """Where a container keeps the instances of its placeholders."""
-        return f"{root}/{INSTANCES_PRIM}"
+        return f"{root}/instances"
 
     def instance_path(self, root: str, name: str) -> str:
         """Where one instance prim lives inside a container."""
         return f"{self.instances_path(root)}/{name}"
 
-    def _primvar(self, prim: Usd.Prim, name: str, time: Usd.TimeCode) -> Any:
-        """One value of a primvar the FBX conversion wrote: a vector or a vector array."""
-        attribute = prim.GetAttribute(name)
-        if not attribute:
-            return None
-        value = attribute.Get(time)
-        if value is None or isinstance(value, VECTOR_TYPES + (float, int, str)):
-            return value
-        values = list(value)
-        return values[0] if values else None
-
     def placeholder_transform(self, prim: Usd.Prim, time: Usd.TimeCode) -> list[float]:
         """Placement of a placeholder: its transform matrix, else its local xform."""
-        attribute = prim.GetAttribute(TRANSFORM_PRIMVAR)
+        attribute = prim.GetAttribute("primvars:jiko_transform")
         value = attribute.Get(time) if attribute else None
         if value is not None:
             rows = value if isinstance(value, Gf.Matrix4d) else (value,)
-            return [float(item) for row in rows for item in row]
+            found = [float(item) for row in rows for item in row]
+            if any(found):
+                return found
         matrix = UsdGeom.XformCache(time).GetLocalToWorldTransform(prim)
         return [float(matrix[row, column]) for row in range(4) for column in range(4)]
 
@@ -58,8 +43,9 @@ class JbSceneInstance(JbSceneContainer):
             if name and name not in names:
                 names.append(name)
 
-        for subset in self._subsets(obj):
-            add(subset.GetName())
+        marker = obj.GetAttribute("primvars:jiko_placeholder")
+        if marker:
+            add(str(marker.Get(time) or ""))
         add(obj.GetName())
         return names
 
@@ -70,8 +56,9 @@ class JbSceneInstance(JbSceneContainer):
         root = self.container_root(parent)
         location = str(source.GetPath())[len(self.geometry_path(root)) :]
         prim_name = self.instance_name(asset, location)
+        UsdGeom.Scope.Define(parent, self.instances_path(root))
         instance = UsdGeom.Xform.Define(parent, self.instance_path(root, prim_name)).GetPrim()
-        instance.SetInstanceable(False)
+        instance.SetInstanceable(True)
         matrix = self.placeholder_transform(source, Usd.TimeCode.Default())
         UsdGeom.Xformable(instance).MakeMatrixXform().Set(Gf.Matrix4d(*matrix))
         instance.GetReferences().AddReference(

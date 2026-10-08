@@ -5,11 +5,6 @@ import os
 import hou
 from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_types import (
-    ASSET_FIELDS,
-    ASSET_KIND,
-    MATERIALS_FILE,
-    MATERIALS_PRIM,
-    SOCKET_TARGETS,
     JbContainer,
     JbObject,
 )
@@ -33,10 +28,10 @@ class JbSceneContainer(JbSceneObjects):
         if asset_type:
             fields["assetType"] = asset_type
         prim = self._ensure_prim(container, self.container_root(container))
-        values = {key: str(fields[key]) for key in ASSET_FIELDS if fields.get(key)}
+        values = {key: str(fields[key]) for key in AssetModel.asset_fields if fields.get(key)}
         if values:
-            Usd.ModelAPI(prim).SetKind(ASSET_KIND)
-        for key in ASSET_FIELDS:
+            Usd.ModelAPI(prim).SetKind("component")
+        for key in AssetModel.asset_fields:
             attribute = prim.CreateAttribute(key, Sdf.ValueTypeNames.String, custom=True)
             if key in values:
                 attribute.Set(values[key])
@@ -94,7 +89,7 @@ class JbSceneContainer(JbSceneObjects):
         prim = container.GetPrimAtPath(self.container_root(container))
         fields: dict[str, str] = {}
         if prim:
-            for key in ASSET_FIELDS:
+            for key in AssetModel.asset_fields:
                 attribute = prim.GetAttribute(key)
                 value = attribute.Get() if attribute else None
                 if value:
@@ -159,19 +154,22 @@ class JbSceneContainer(JbSceneObjects):
         container.SetDefaultPrim(self._ensure_prim(container, root))
 
     def _has_models(self, container: JbContainer) -> bool:
-        """Whether this container already holds geometry of any model."""
-        geometry = self.geometry_path(self.container_root(container))
-        prim = container.GetPrimAtPath(geometry)
-        return bool(prim) and bool(prim.GetChildren())
+        """Whether this container already holds geometry or cameras of any model."""
+        root = self.container_root(container)
+        for path in (self.geometry_path(root), f"{root}/cameras"):
+            prim = container.GetPrimAtPath(path)
+            if prim and prim.GetChildren():
+                return True
+        return False
 
     def bind_materials(self, container: JbContainer) -> None:
         """Bind every material placeholder of one container to what it names."""
         root = self.container_root(container)
-        scope = container.GetPrimAtPath(f"{root}/{MATERIALS_PRIM}")
+        scope = container.GetPrimAtPath(f"{root}/materials")
         if not scope:
             return
         for socket in scope.GetChildren():
-            if not socket.HasRelationship(SOCKET_TARGETS):
+            if not socket.HasRelationship("jikoBindingTargets"):
                 continue
             provider = next(
                 (
@@ -184,15 +182,15 @@ class JbSceneContainer(JbSceneObjects):
             if provider is None:
                 continue
             source_file = os.path.join(
-                os.path.dirname(provider.GetRootLayer().identifier), MATERIALS_FILE
+                os.path.dirname(provider.GetRootLayer().identifier), "mtl.usd"
             ).replace("\\", "/")
             if not os.path.isfile(source_file):
                 continue
 
-            prim_path = f"{self.container_root(provider)}/{MATERIALS_PRIM}/{socket.GetName()}"
+            prim_path = f"{self.container_root(provider)}/materials/{socket.GetName()}"
             material = UsdShade.Material.Define(container, socket.GetPath())
             self.reference(socket, source_file, prim_path)
-            for target in socket.GetRelationship(SOCKET_TARGETS).GetTargets():
+            for target in socket.GetRelationship("jikoBindingTargets").GetTargets():
                 prim = container.GetPrimAtPath(target)
                 if prim:
                     UsdShade.MaterialBindingAPI.Apply(prim).Bind(material)

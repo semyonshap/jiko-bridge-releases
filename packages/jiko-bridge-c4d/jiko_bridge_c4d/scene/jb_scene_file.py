@@ -7,6 +7,29 @@ from typing import Any, MutableMapping, Optional
 import c4d
 from jiko_bridge_c4d.scene.jb_scene_temp import JbSceneTemp
 
+# Cinema 4D exports with its own Y up axis.
+EXPORT_UP_AXIS = "Y"
+
+# Metres in one unit of each Cinema 4D document unit.
+UNIT_METERS = {
+    c4d.DOCUMENT_UNIT_KM: 1000.0,
+    c4d.DOCUMENT_UNIT_M: 1.0,
+    c4d.DOCUMENT_UNIT_CM: 0.01,
+    c4d.DOCUMENT_UNIT_MM: 0.001,
+    c4d.DOCUMENT_UNIT_MICRO: 0.000001,
+    c4d.DOCUMENT_UNIT_NM: 0.000000001,
+    c4d.DOCUMENT_UNIT_MILE: 1609.344,
+    c4d.DOCUMENT_UNIT_YARD: 0.9144,
+    c4d.DOCUMENT_UNIT_FOOT: 0.3048,
+    c4d.DOCUMENT_UNIT_INCH: 0.0254,
+}
+
+
+def meters_per_unit(doc: c4d.documents.BaseDocument) -> float:
+    """Metres in one unit of the given document."""
+    scale, unit = doc[c4d.DOCUMENT_DOCUNIT].GetUnitScale()
+    return UNIT_METERS.get(unit, 0.01) * scale
+
 
 class JbSceneFile(JbSceneTemp):
     """File import/export layer in the scene hierarchy."""
@@ -148,8 +171,6 @@ class JbSceneFile(JbSceneTemp):
         return handler(file_path)
 
     def _export_fbx(self, file_path) -> Optional[str]:
-        self._project_scale(self._temp_source, 0.01)
-
         plug = self._find_plugin(c4d.FORMAT_FBX_EXPORT, c4d.PLUGINTYPE_SCENESAVER)
         if not plug:
             return None
@@ -158,7 +179,6 @@ class JbSceneFile(JbSceneTemp):
         if imex:
             imex[c4d.FBXEXPORT_SELECTION_ONLY] = True
             imex[c4d.FBXEXPORT_ASCII] = False
-            imex[c4d.FBXEXPORT_SCALE] = 0.01
             imex[c4d.FBXEXPORT_EMBED_TEXTURES] = False
 
         if not self._save_document(file_path, c4d.FORMAT_FBX_EXPORT):
@@ -169,7 +189,6 @@ class JbSceneFile(JbSceneTemp):
         return file_path
 
     def _export_alembic(self, file_path: str) -> Optional[str]:
-        self._project_scale(self._temp_source, 0.01)
         plug = self._find_plugin(c4d.FORMAT_ABCEXPORT, c4d.PLUGINTYPE_SCENESAVER)
         if not plug:
             return None
@@ -177,9 +196,6 @@ class JbSceneFile(JbSceneTemp):
         imex = self._get_imexporter(plug)
         if imex:
             imex[c4d.ABCEXPORT_SELECTION_ONLY] = True
-            scale_data = c4d.UnitScaleData()
-            scale_data.SetUnitScale(1, c4d.DOCUMENT_UNIT_M)
-            imex[c4d.ABCEXPORT_SCALE] = scale_data
 
         if not self._save_document(file_path, c4d.FORMAT_ABCEXPORT):
             self.logger.error("Alembic export failed")

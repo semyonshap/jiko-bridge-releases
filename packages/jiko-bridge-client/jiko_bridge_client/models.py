@@ -5,7 +5,12 @@ Code by Semyon Shapoval, 2026
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, ClassVar, Dict, List, Optional, Tuple, TypedDict, Union
+
+# One scalar of a property; the kinds a property value can hold.
+PropertyPrimitive = Union[str, float, bool]
+# Value of one asset property: a scalar or a list of scalars, never an object.
+PropertyValue = Union[PropertyPrimitive, List[PropertyPrimitive]]
 
 
 @dataclass
@@ -15,6 +20,7 @@ class AssetFile:
     filepath: Optional[str] = None
     asset_type: Optional[str] = None
     bridge_type: Optional[str] = None
+    properties: Optional[Dict[str, PropertyValue]] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "AssetFile":
@@ -23,6 +29,7 @@ class AssetFile:
             filepath=data.get("filepath", None),
             asset_type=data.get("assetType", None),
             bridge_type=data.get("bridgeType", None),
+            properties=data.get("properties", None),
         )
 
     def to_dict(self) -> dict:
@@ -34,6 +41,8 @@ class AssetFile:
             result["assetType"] = self.asset_type
         if self.bridge_type:
             result["bridgeType"] = self.bridge_type
+        if self.properties:
+            result["properties"] = self.properties
 
         return result
 
@@ -42,11 +51,19 @@ class AssetFile:
 class AssetModel:
     """Represents a complete asset with its metadata and associated files."""
 
+    asset_fields: ClassVar[Tuple[str, ...]] = (
+        "vaultName",
+        "packName",
+        "assetName",
+        "assetType",
+    )
+
     vault_name: Optional[str] = None
     pack_name: Optional[str] = None
     asset_name: Optional[str] = None
     active_type: Optional[str] = field(default=None, compare=False)
     files: List[AssetFile] = field(default_factory=list, compare=False)
+    properties: Dict[str, PropertyValue] = field(default_factory=dict, compare=False)
 
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
@@ -101,6 +118,7 @@ class AssetModel:
             pack_name=data.get("packName"),
             asset_name=data.get("assetName"),
             files=[AssetFile.from_dict(f) for f in data.get("files", [])],
+            properties=data.get("properties") or {},
         )
 
     def to_dict(self) -> dict:
@@ -119,6 +137,8 @@ class AssetModel:
             result["assetName"] = self.asset_name
         if files:
             result["files"] = [f.to_dict() for f in files]
+        if self.properties:
+            result["properties"] = self.properties
         return result
 
 

@@ -22,7 +22,7 @@ from .contracts import (
     JbSourceT,
 )
 from .logger import JB_ENV, get_logger
-from .models import AssetFile, AssetModel, JbPlaceholderInfo
+from .models import AssetFile, AssetModel, JbPlaceholderInfo, PropertyValue
 
 __version__ = "1.0.0"
 
@@ -32,6 +32,7 @@ __all__ = [
     # models
     "AssetFile",
     "AssetModel",
+    "PropertyValue",
     # client
     "JbAPI",
     "DEFAULT_PORT",

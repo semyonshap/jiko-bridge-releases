@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from jiko_bridge_client import AssetFile, AssetModel, get_logger
 from jiko_bridge_houdini.jb_types import (
-    MATERIALS_FILE,
-    MATERIALS_PRIM,
     JbMaterial,
     JbMaterialImporterBase,
     JbSceneBase,
@@ -48,9 +46,9 @@ class JbMaterialImporter(JbMaterialImporterBase):
             material_import_logger.warning("Unsupported material channel: %s", channel)
             return None
 
-        with self.scene.layer_source(asset, MATERIALS_FILE) as stage:
+        with self.scene.layer_source(asset, "mtl.usd") as stage:
             name = asset.scene_key
-            scope = stage.GetDefaultPrim().GetPath().AppendChild(MATERIALS_PRIM)
+            scope = stage.GetDefaultPrim().GetPath().AppendChild("materials")
             UsdGeom.Scope.Define(stage, scope)
             material = UsdShade.Material.Define(
                 stage, scope.AppendChild(Tf.MakeValidIdentifier(name))

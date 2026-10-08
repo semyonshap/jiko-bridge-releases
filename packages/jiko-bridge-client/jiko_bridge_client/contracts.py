@@ -7,7 +7,7 @@ from logging import Logger
 from typing import Any, Generator, Generic, List, Optional, TypeVar
 
 from .logger import get_logger
-from .models import AssetFile, AssetModel
+from .models import AssetFile, AssetModel, PropertyValue
 
 # DCC-supplied types
 JbSourceT = TypeVar("JbSourceT")
@@ -283,6 +283,10 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         ext: str,
     ) -> Optional[str]:
         """Copy objects to isolated scene, replace instances, export."""
+
+    def export_properties(self) -> Optional[dict[str, PropertyValue]]:
+        """Properties describing the file this scene exports."""
+        return None
 
     @abstractmethod
     def get_project_filepath(self) -> Optional[str]:

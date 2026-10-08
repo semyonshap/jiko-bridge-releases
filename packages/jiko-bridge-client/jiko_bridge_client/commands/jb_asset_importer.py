@@ -51,17 +51,11 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self._import_asset(asset)
 
     def _import_asset(self, asset: AssetModel) -> None:
-        """Import every file of one asset, models and materials alike."""
+        """Import one asset in order: its models, its materials, then their bindings."""
         if asset.scene_key in self._containers or asset.scene_key in self._materials:
             return
-        for file in asset.files:
-            match file.bridge_type:
-                case "model":
-                    self._import_model(asset, file)
-                case "material":
-                    self._import_material(asset, file)
-                case _:
-                    self.logger.warning("Unsupported bridge type: %s", file.bridge_type)
+        self._import_models(asset)
+        self._import_materials(asset)
         self.scene.finish_asset(asset)
 
     def import_message(self) -> str:
@@ -127,16 +121,16 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.scene.clear_container(container)
         return asset
 
-    def _import_model(self, asset: AssetModel, file: AssetFile) -> None:
-        """Import one model file, then replace the placeholders of its container."""
-        key = asset.scene_key
-        if key in self._containers:
+    def _import_models(self, asset: AssetModel) -> None:
+        """Load the model files of one asset into its container, creating it when missing."""
+        files = asset.files_of("model")
+        if not files:
             return
         container = self.scene.get_container(asset)
         if container is None:
-            self._import_container(asset, [file])
+            self._import_container(asset, files)
             return
-        self._containers[key] = container
+        self._containers[asset.scene_key] = container
         self.scene.create_instance(container, asset)
         self._convert_container(container)
 
@@ -149,6 +143,11 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self._containers[asset.scene_key] = container
         self._convert_container(container)
         return container
+
+    def _import_materials(self, asset: AssetModel) -> None:
+        """Import the material files of one asset into the material of that asset."""
+        for file in asset.files_of("material"):
+            self._import_material(asset, file)
 
     def _import_material(self, asset: AssetModel, file: AssetFile) -> None:
         """Import one material file into the material of its asset."""
@@ -194,14 +193,12 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self, obj: JbObjectT, container: JbContainerT, asset_model: AssetModel
     ) -> None:
         """Instance the asset a placeholder asks for, importing it when it is missing."""
-        files = asset_model.files_of("model")
-        if not files:
+        if not asset_model.files_of("model"):
             return
-        asset_container = self._containers.get(asset_model.scene_key) or self.scene.get_container(
-            asset_model
-        )
-        if not asset_container:
-            asset_container = self._import_container(asset_model, files)
+        self._import_asset(asset_model)
+        asset_container = self._containers.get(
+            asset_model.scene_key
+        ) or self.scene.get_container(asset_model)
         if asset_container is None or self.scene.is_equal_container(asset_container, container):
             return
         self.scene.create_instance(

@@ -111,7 +111,12 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             return
 
         asset.files = [
-            AssetFile(filepath=filepath, asset_type=file.asset_type, bridge_type=file.bridge_type)
+            AssetFile(
+                filepath=filepath,
+                asset_type=file.asset_type,
+                bridge_type=file.bridge_type,
+                properties=self.scene.export_properties(),
+            )
         ]
 
         self.api.update_asset(asset)
@@ -124,7 +129,13 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             self.logger.error("Export failed.")
             return
 
-        asset = self.api.create_asset(AssetModel(files=[AssetFile(filepath=filepath)]))
+        asset = self.api.create_asset(
+            AssetModel(
+                files=[
+                    AssetFile(filepath=filepath, properties=self.scene.export_properties())
+                ]
+            )
+        )
 
         if not asset or not asset.files:
             self.logger.error("No asset found for filepath '%s'", filepath)

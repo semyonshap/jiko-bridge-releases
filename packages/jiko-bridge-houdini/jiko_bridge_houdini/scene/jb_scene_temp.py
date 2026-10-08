@@ -6,13 +6,7 @@ from typing import Generator, Optional
 
 import hou
 from jiko_bridge_client import AssetModel
-from jiko_bridge_houdini.jb_types import (
-    GEOMETRY_FILE,
-    MATERIAL_PATHS,
-    MATERIALS_PRIM,
-    SOCKET_TARGETS,
-    JbContainer,
-)
+from jiko_bridge_houdini.jb_types import JbContainer
 from jiko_bridge_houdini.scene.jb_scene_instance import JbSceneInstance
 from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
 
@@ -22,6 +16,7 @@ class JbSceneTemp(JbSceneInstance):
 
     _temp: Optional[Usd.Stage]
     _temp_layer: Optional[str]
+    _cameras: Optional[Usd.Stage]
 
     @property
     def _temp_stage(self) -> Usd.Stage:
@@ -29,6 +24,13 @@ class JbSceneTemp(JbSceneInstance):
         if self._temp is None:
             raise hou.NodeError("A model import needs a temporary scene.")
         return self._temp
+
+    @property
+    def _cameras_stage(self) -> Usd.Stage:
+        """The isolated stage the cameras of the running import are authored in."""
+        if self._cameras is None:
+            raise hou.NodeError("A model import needs a temporary scene.")
+        return self._cameras
 
     def asset_layer(self, asset: AssetModel, file_name: str) -> Sdf.Layer:
         """One named layer of an asset, kept next to the root layer of that asset."""
@@ -62,76 +64,57 @@ class JbSceneTemp(JbSceneInstance):
     def temp_source(self, debug: bool = False) -> Generator[Usd.Stage, None, None]:
         """Swap in the isolated in-memory stage one model file is converted in."""
         self._temp = Usd.Stage.CreateInMemory()
+        self._cameras = Usd.Stage.CreateInMemory()
         self._temp_layer = None
+        self._set_layer_metrics(self._cameras.GetRootLayer())
         try:
             yield self._temp
         finally:
-            if not debug and self._temp_layer:
+            if self._temp_layer and not debug:
                 hou.lop.removeLockedGeometry(self._temp_layer)
             self._temp = None
+            self._cameras = None
             self._temp_layer = None
 
-    def _save_geometry(self, converted: Usd.Stage, container: JbContainer) -> str:
+    def _save_geometry(self, converted: Usd.Stage, container: JbContainer) -> Optional[str]:
         """Write the converted geometry as one usdc next to the layer of its container."""
+        if not converted.GetPseudoRoot().GetChildren():
+            return None
         converted.SetEditTarget(converted.GetSessionLayer())
         directory = os.path.dirname(container.GetRootLayer().identifier)
-        path = os.path.join(directory, GEOMETRY_FILE)
+        path = os.path.join(directory, "geo.usdc")
         if not converted.Flatten().Export(path):
             raise hou.NodeError(f"Cannot write asset geometry: {path}")
         return path
 
-    def _reference_geometry(self, container: JbContainer, source: str) -> None:
-        """Reference a converted file as the geometry of a container, one prim per root."""
-        parent = self.geometry_path(self.container_root(container))
-        UsdGeom.Scope.Define(container, parent)
+    def _save_cameras(self, container: JbContainer) -> Optional[str]:
+        """Write the cameras of the running import as their own usd next to its container."""
+        stage = self._cameras_stage
+        if not stage.GetPseudoRoot().GetChildren():
+            return None
+        directory = os.path.dirname(container.GetRootLayer().identifier)
+        path = os.path.join(directory, "cameras.usd")
+        if not stage.Flatten().Export(path):
+            raise hou.NodeError(f"Cannot write asset cameras: {path}")
+        return path
+
+    def _reference(self, container: JbContainer, source: str, parent: str) -> None:
+        """Reference every root of one converted file under one scope of a container."""
         original = Usd.Stage.Open(source)
         if original is None:
             raise hou.NodeError(f"Cannot open USD source: {source}")
-        for root in original.GetPseudoRoot().GetChildren():
-            if root.GetName() == "HoudiniLayerInfo":
-                continue
-            prim = container.DefinePrim(f"{parent}/{root.GetName()}")
-            self.reference(prim, source, str(root.GetPath()))
-            self.primvar_to_subset(prim)
-            self.create_sockets(prim)
-
-    def primvar_to_subset(self, root: Usd.Prim) -> None:
-        """Keep the per-face material of the geometry as one subset per material."""
-        for mesh in Usd.PrimRange(root):
-            if not mesh.IsA("Mesh") or mesh.IsInstanceProxy():
-                continue
-            names: list[str] = []
-            for attribute_name in MATERIAL_PATHS:
-                attribute = mesh.GetAttribute(attribute_name)
-                value = attribute.Get() if attribute else None
-                if value is None:
-                    continue
-                values = [value] if isinstance(value, str) else list(value)
-                names = [str(item).rsplit("/", 1)[-1] for item in values if item]
-                break
-            if not names:
-                continue
-            geometry = UsdGeom.Mesh(mesh)
-            size = geometry.GetFaceCount()
-            if len(names) == 1 and size > 1:
-                names = names * size
-            faces: dict[str, list[int]] = {}
-            for index, name in enumerate(names[:size]):
-                faces.setdefault(Tf.MakeValidIdentifier(name), []).append(index)
-            if not faces:
-                continue
-            for subset_name, indices in faces.items():
-                UsdGeom.Subset.CreateGeomSubset(
-                    geometry,
-                    subset_name,
-                    UsdGeom.Tokens.face,
-                    indices,
-                    UsdShade.Tokens.materialBind,
-                )
-            for attribute_name in MATERIAL_PATHS:
-                attribute = mesh.GetAttribute(attribute_name)
-                if attribute:
-                    attribute.Set(Sdf.ValueBlock())
+        roots = [
+            prim
+            for prim in original.GetPseudoRoot().GetChildren()
+            if prim.GetName() != "HoudiniLayerInfo"
+        ]
+        if not roots:
+            return
+        UsdGeom.Scope.Define(container, parent)
+        for prim in roots:
+            target = container.DefinePrim(f"{parent}/{prim.GetName()}")
+            self.reference(target, source, str(prim.GetPath()))
+            self.create_sockets(target)
 
     def create_sockets(self, root: Usd.Prim) -> None:
         """Author one placeholder per material the geometry of a container asks for."""
@@ -140,9 +123,9 @@ class JbSceneTemp(JbSceneInstance):
                 continue
             for name, targets in self._socket_targets(mesh).items():
                 socket = self._socket(mesh.GetStage(), name)
-                relationship = socket.GetRelationship(SOCKET_TARGETS) or socket.CreateRelationship(
-                    SOCKET_TARGETS, custom=True
-                )
+                relationship = socket.GetRelationship(
+                    "jikoBindingTargets"
+                ) or socket.CreateRelationship("jikoBindingTargets", custom=True)
                 paths = list(relationship.GetTargets())
                 for target in targets:
                     if target.GetPath() not in paths:
@@ -152,8 +135,8 @@ class JbSceneTemp(JbSceneInstance):
     def _socket(self, container: JbContainer, name: str) -> Usd.Prim:
         """The placeholder of one material under the materials scope of a container."""
         root = self.container_root(container)
-        UsdGeom.Scope.Define(container, f"{root}/{MATERIALS_PRIM}")
-        return container.DefinePrim(f"{root}/{MATERIALS_PRIM}/{Tf.MakeValidIdentifier(name)}")
+        UsdGeom.Scope.Define(container, f"{root}/materials")
+        return container.DefinePrim(f"{root}/materials/{Tf.MakeValidIdentifier(name)}")
 
     def _socket_targets(self, mesh: Usd.Prim) -> dict[str, list[Usd.Prim]]:
         """The prims every material named by one mesh binds to."""

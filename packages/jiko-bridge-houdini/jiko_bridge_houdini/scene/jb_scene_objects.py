@@ -6,9 +6,6 @@ import hou
 from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import (
-    GEOMETRY_PRIM,
-    MATERIALS_PRIM,
-    SOCKET_TARGETS,
     JbContainer,
     JbData,
     JbMaterial,
@@ -16,7 +13,7 @@ from jiko_bridge_houdini.jb_types import (
     JbSceneBase,
 )
 from jiko_bridge_houdini.utils.jb_utils_params import node_assets
-from pxr import Sdf, Usd, UsdGeom, UsdShade
+from pxr import Sdf, Usd, UsdGeom
 
 
 class JbSceneObjects(JbSceneBase):
@@ -102,19 +99,25 @@ class JbSceneObjects(JbSceneBase):
     @staticmethod
     def geometry_path(root: str) -> str:
         """Where the geometry of an asset lives inside its container."""
-        return f"{root}/{GEOMETRY_PRIM}"
+        return f"{root}/geometry"
 
-    def remove_object(self, obj) -> None:
-        """Turn off the prim of the given object in the layer of its own stage."""
+    def release_instance(self, obj) -> None:
+        """De-instance every instanceable ancestor of a prim, so that it can be edited."""
         if not obj:
             return
-        container = obj.GetStage()
-        # An instance proxy cannot be edited, so the placeholders it holds are released first.
+        stage = obj.GetStage()
         for prefix in obj.GetPath().GetPrefixes():
-            prim = container.GetPrimAtPath(prefix)
+            prim = stage.GetPrimAtPath(prefix)
             if prim and prim.IsInstance():
                 prim.SetInstanceable(False)
-        container.OverridePrim(obj.GetPath()).SetActive(False)
+
+    def remove_object(self, obj) -> None:
+        """Hide the prim of the given object in the layer of its own stage."""
+        if not obj:
+            return
+        self.release_instance(obj)
+        container = obj.GetStage()
+        UsdGeom.Imageable(container.OverridePrim(obj.GetPath())).MakeInvisible()
 
     def rename_prim(self, prim: Usd.Prim, name: str) -> None:
         """Move the spec of one prim onto a new name in the layer that holds it."""
@@ -131,19 +134,18 @@ class JbSceneObjects(JbSceneBase):
         materials: list[JbMaterial] = []
         for container in self.get_containers_from_objects(objects):
             root = self.container_root(container)
-            scope = container.GetPrimAtPath(f"{root}/{MATERIALS_PRIM}")
+            scope = container.GetPrimAtPath(f"{root}/materials")
             if not scope:
                 continue
             materials.extend(
-                prim for prim in scope.GetChildren() if prim.HasRelationship(SOCKET_TARGETS)
+                prim for prim in scope.GetChildren() if prim.HasRelationship("jikoBindingTargets")
             )
         return materials
 
     @staticmethod
     def _subsets(obj: Usd.Prim) -> list[Usd.Prim]:
         """The material subsets of one mesh, in the order they were authored."""
-        binding = UsdShade.MaterialBindingAPI(obj)
-        return [subset.GetPrim() for subset in binding.GetMaterialBindSubsets()]
+        return [child for child in obj.GetChildren() if child.IsA("GeomSubset")]
 
     def move_objects_to_container(self, _objects: list[JbObject], _container: JbContainer) -> None:
         """Houdini places its objects by prim path instead of re-parenting them."""

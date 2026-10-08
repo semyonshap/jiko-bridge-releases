@@ -4,8 +4,8 @@ from typing import Optional
 import c4d
 from jiko_bridge_c4d.jb_types import JbSource
 from jiko_bridge_c4d.materials.jb_material_importer import JbMaterialImporter
-from jiko_bridge_c4d.scene.jb_scene_file import JbSceneFile
-from jiko_bridge_client import AssetModel
+from jiko_bridge_c4d.scene.jb_scene_file import EXPORT_UP_AXIS, JbSceneFile, meters_per_unit
+from jiko_bridge_client import AssetModel, PropertyValue
 
 
 class JbScene(JbSceneFile):
@@ -43,9 +43,9 @@ class JbScene(JbSceneFile):
 
         with self.temp_source(
             objects=src,
-            unit_scale=c4d.DOCUMENT_UNIT_M,
             debug=False,
         ) as tmp_doc:
+            tmp_doc[c4d.DOCUMENT_DOCUNIT] = self.source[c4d.DOCUMENT_DOCUNIT]
             objects = sorted(self.walk(tmp_doc.GetObjects()), key=self.get_depth, reverse=True)
             self.replace_instances_with_placeholders(
                 objects,
@@ -57,6 +57,9 @@ class JbScene(JbSceneFile):
             )
             self._make_editable(editable_objects)
             return self.export_file(ext)
+
+    def export_properties(self) -> Optional[dict[str, PropertyValue]]:
+        return {"upAxis": EXPORT_UP_AXIS, "metersPerUnit": meters_per_unit(self.source)}
 
     def get_project_filepath(self) -> Optional[str]:
         path = self.source.GetDocumentPath()

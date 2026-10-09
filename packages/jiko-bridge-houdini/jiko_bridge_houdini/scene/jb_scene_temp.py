@@ -2,7 +2,7 @@
 
 import os
 from contextlib import contextmanager
-from typing import Generator, Optional
+from typing import Generator, Optional, cast
 
 import hou
 from jiko_bridge_client import AssetModel
@@ -43,9 +43,10 @@ class JbSceneTemp(JbSceneInstance):
             )
         if layer is None:
             raise hou.NodeError(f"Cannot open asset layer: {path}")
-        if file_name not in root.subLayerPaths:  # type: ignore[operator]
-            root.subLayerPaths.append(file_name)
-            if self.settings.override and layer.rootPrims:
+        sub_layers = cast(list[str], root.subLayerPaths)
+        if file_name not in sub_layers:
+            sub_layers.append(file_name)
+            if self.settings.get_override() and layer.rootPrims:
                 layer.Clear()
         return layer
 

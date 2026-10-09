@@ -21,8 +21,8 @@ class JbSceneInstance(JbSceneContainer):
         attribute = prim.GetAttribute("primvars:jiko_transform")
         value = attribute.Get(time) if attribute else None
         if value is not None:
-            rows = value if isinstance(value, Gf.Matrix4d) else (value,)
-            found = [float(item) for row in rows for item in row]
+            matrix = value if isinstance(value, Gf.Matrix4d) else Gf.Matrix4d(*value)
+            found = [float(matrix[row, column]) for row in range(4) for column in range(4)]
             if any(found):
                 return found
         matrix = UsdGeom.XformCache(time).GetLocalToWorldTransform(prim)

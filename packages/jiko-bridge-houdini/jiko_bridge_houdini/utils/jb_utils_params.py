@@ -46,12 +46,11 @@ def _asset_data(asset: AssetModel) -> dict[str, Any]:
     }
 
 
-def asset_cache_file(node: hou.OpNode, asset: AssetModel) -> Optional[str]:
+def asset_cache_file(cache_path: str, asset: AssetModel) -> Optional[str]:
     """Cache layer path of an asset, derived from the asset and the cache root."""
     if not (asset.pack_name and asset.asset_name):
         return None
-    root = node.parm("cache_path")
-    base = absolute_path(root.evalAsString()) if root is not None else ""
+    base = absolute_path(cache_path)
     if not base:
         return None
     name = asset.scene_key
@@ -71,7 +70,7 @@ def add_asset(node: hou.OpNode, asset: AssetModel) -> None:
     count.setMultiParmInstancesFromData([_asset_data(item) for item in assets])
 
 
-def set_parms(node: hou.Node, **values) -> None:
+def set_parms(node: hou.OpNode, **values) -> None:
     """Set the parameters of a node that it actually has, dropping their expressions."""
     for name, value in values.items():
         parms = node.parmTuple(name)

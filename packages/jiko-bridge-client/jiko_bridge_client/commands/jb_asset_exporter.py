@@ -112,9 +112,7 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
         filepath, meters = exported
 
-        properties = AssetModel.build_properties(
-            metersPerUnit=meters, upAxis=self.scene.up_axis
-        )
+        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
 
         asset.files = [
             AssetFile(
@@ -137,16 +135,10 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
         filepath, meters = exported
 
-        properties = AssetModel.build_properties(
-            metersPerUnit=meters, upAxis=self.scene.up_axis
-        )
+        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
 
         asset = self.api.create_asset(
-            AssetModel(
-                files=[
-                    AssetFile(filepath=filepath, properties=properties)
-                ]
-            )
+            AssetModel(files=[AssetFile(filepath=filepath, properties=properties)])
         )
 
         if not asset or not asset.files:

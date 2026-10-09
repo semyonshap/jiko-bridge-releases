@@ -1,4 +1,4 @@
-"""Jiko Bridge for Houdini: HDA callbacks and model import."""
+"""Jiko Bridge for Houdini: plugin entry points and model import."""
 
 from jiko_bridge_client import DEFAULT_PORT, AssetFile, AssetModel, JbAPI, get_logger
 from jiko_bridge_houdini.jb_commands import (
@@ -10,6 +10,8 @@ from jiko_bridge_houdini.jb_commands import (
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_houdini.scene.jb_scene import JbScene
+from jiko_bridge_houdini.ui.jb_ui_settings import show_settings
+from jiko_bridge_houdini.utils.jb_hotkeys import install_hotkeys
 
 __version__ = "1.0.0"
 __all__ = [
@@ -26,4 +28,6 @@ __all__ = [
     "JbAssetImporter",
     "JbCommands",
     "JbScene",
+    "install_hotkeys",
+    "show_settings",
 ]

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <toolshelf name="jiko_bridge" label="Jiko Bridge">
+    <memberTool name="jiko_bridge_import"/>
+    <memberTool name="jiko_bridge_reload"/>
+  </toolshelf>
+
+  <tool name="jiko_bridge_import" label="Import" icon="SOP_cloud">
+    <script scriptType="python"><![CDATA[
+import hou
+import jiko_bridge_houdini
+
+jiko_bridge_houdini.JbCommands(hou.hipFile).import_assets()
+]]></script>
+  </tool>
+
+  <tool name="jiko_bridge_reload" label="Reload" icon="BUTTONS_reload">
+    <script scriptType="python"><![CDATA[
+import importlib
+import sys
+
+for name in [n for n in sys.modules if n.startswith("jiko_bridge")]:
+    del sys.modules[name]
+importlib.invalidate_caches()
+
+import jiko_bridge_houdini
+
+print(f"[jiko-bridge-dev] reloaded {jiko_bridge_houdini.__file__}")
+]]></script>
+  </tool>
+</shelfDocument>

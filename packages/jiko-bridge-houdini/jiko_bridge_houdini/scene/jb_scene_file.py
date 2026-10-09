@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+from typing import cast
 
 import hou
 from jiko_bridge_client import AssetModel
@@ -122,7 +123,8 @@ class JbSceneFile(JbSceneCamera):
             if not name:
                 continue
             prim.setAttribValue(placeholder, name)
-            matrix = hou.Matrix4(prim.intrinsicValue("packedfulltransform"))
+            packed = cast(tuple[float, ...], prim.intrinsicValue("packedfulltransform"))
+            matrix = hou.Matrix4(packed)
             prim.setAttribValue(transform, matrix.asTuple())
 
     def _load_geometry(

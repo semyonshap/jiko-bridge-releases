@@ -44,8 +44,8 @@ class JbSceneContainer(JbSceneObjects):
         return UsdGeom.Xform.Define(stage, path).GetPrim()
 
     def get_container(self, asset) -> JbContainer | None:
-        path = asset_cache_file(self.node, asset)
-        if self.settings.override or not path or not os.path.isfile(path):
+        path = asset_cache_file(self.settings.get("cache_path"), asset)
+        if self.settings.get_override() or not path or not os.path.isfile(path):
             return None
         container = self._containers.get(asset)
         if container is None:
@@ -57,7 +57,7 @@ class JbSceneContainer(JbSceneObjects):
         return container if self._has_models(container) else None
 
     def create_container(self, asset, file=None) -> JbContainer:
-        path = asset_cache_file(self.node, asset)
+        path = asset_cache_file(self.settings.get("cache_path"), asset)
         if not path:
             raise hou.NodeError(f"The asset has no cache file: {asset.asset_name!r}")
         container = self._containers.get(asset)
@@ -72,7 +72,7 @@ class JbSceneContainer(JbSceneObjects):
                 )
             if layer is None:
                 raise hou.NodeError(f"Cannot open asset layer: {path}")
-            if self.settings.override or not layer.rootPrims:
+            if self.settings.get_override() or not layer.rootPrims:
                 layer.Clear()
                 self._set_layer_metrics(layer)
             container = Usd.Stage.Open(layer)
@@ -145,7 +145,7 @@ class JbSceneContainer(JbSceneObjects):
         """Report the placeholders that stayed unresolved."""
 
     def clear_container(self, container) -> None:
-        if not self.settings.override:
+        if not self.settings.get_override():
             return
         root = self.container_root(container)
         layer = container.GetRootLayer()

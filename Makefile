@@ -8,7 +8,7 @@ else
     -include MakeLinux.mk
 endif
 
-.PHONY: help venv blend-test c4d-test
+.PHONY: help venv blend-test c4d-test run-houdini
 
 include MakePkg.mk
 
@@ -29,6 +29,9 @@ format:
 	$(PYTHON) -m isort plugins packages out
 
 pkg: format pkg-lint pkg-typecheck ## Lint and typecheck every package in packages/
+
+run-houdini: ## Run Houdini with the user preferences of this machine
+	houdini
 
 c4d-test:
 	@cls

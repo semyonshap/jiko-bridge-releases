@@ -6,7 +6,6 @@ from jiko_bridge_client import AssetFile, AssetModel, get_logger
 from jiko_bridge_houdini.jb_types import (
     JbMaterial,
     JbMaterialImporterBase,
-    JbSceneBase,
     JbSource,
 )
 from jiko_bridge_houdini.jb_utils import source_path
@@ -20,7 +19,7 @@ material_import_logger = get_logger(__name__)
 class JbMaterialImporter(JbMaterialImporterBase):
     """Use USD shader prims instead of constructing a Houdini node network."""
 
-    def __init__(self, source: JbSource, scene: JbSceneBase):
+    def __init__(self, source: JbSource, scene):
         self.source = source
         self.scene = scene
         self._standard = JbStandardNodeMaterial()

@@ -196,9 +196,9 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         if not asset_model.files_of("model"):
             return
         self._import_asset(asset_model)
-        asset_container = self._containers.get(
-            asset_model.scene_key
-        ) or self.scene.get_container(asset_model)
+        asset_container = self._containers.get(asset_model.scene_key) or self.scene.get_container(
+            asset_model
+        )
         if asset_container is None or self.scene.is_equal_container(asset_container, container):
             return
         self.scene.create_instance(

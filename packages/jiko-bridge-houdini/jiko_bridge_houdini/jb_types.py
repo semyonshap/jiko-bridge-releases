@@ -15,7 +15,7 @@ from pxr import Usd
 
 JbObject: TypeAlias = Usd.Prim
 JbContainer: TypeAlias = Usd.Stage
-JbSource: TypeAlias = hou.OpNode
+JbSource: TypeAlias = hou.hipFile
 JbMatrix: TypeAlias = hou.Matrix4
 JbMaterial: TypeAlias = Usd.Prim
 

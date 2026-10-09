@@ -17,7 +17,7 @@ class JbScene(JbSceneFile):
     materials: JbMaterialImporter
 
     def __init__(self, source: JbSource):
-        self.node = source
+        self._source = source
         self.settings = JbSettings(source)
         self.materials = JbMaterialImporter(source, self)
         self._containers = {}
@@ -34,8 +34,8 @@ class JbScene(JbSceneFile):
 
     @property
     def source(self) -> JbSource:
-        """The node the running import is driven from."""
-        return self.node
+        """The hip file the plugin works in."""
+        return self._source
 
     def import_with_temp(self, file, target: JbContainer) -> None:
         """Import one model file, then author it into the container as a reference."""

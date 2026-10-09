@@ -9,6 +9,9 @@ VENV_ACTIVATE := $(VENV_BIN)\activate.bat
 # System
 DESKTOP      := $(USERPROFILE)\Desktop
 
+# Houdini
+export HOME  := $(abspath $(USERPROFILE)/Documents)
+
 # Blender
 BLENDER_PATH ?= C:\Program Files\Blender Foundation\Blender 5.0\blender.exe
 ADDON_NAME := jiko_bridge_blend_dev

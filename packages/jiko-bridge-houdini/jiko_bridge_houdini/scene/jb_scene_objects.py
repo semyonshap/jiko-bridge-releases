@@ -12,14 +12,12 @@ from jiko_bridge_houdini.jb_types import (
     JbObject,
     JbSceneBase,
 )
-from jiko_bridge_houdini.utils.jb_utils_params import node_assets
 from pxr import Sdf, Usd, UsdGeom
 
 
 class JbSceneObjects(JbSceneBase):
     """Houdini implementation of objects operations."""
 
-    node: hou.OpNode
     settings: JbSettings
     _containers: dict[AssetModel, Usd.Stage]
 
@@ -71,12 +69,8 @@ class JbSceneObjects(JbSceneBase):
             imageable.MakeInvisible()
 
     def get_selection(self) -> list[JbData]:
-        """One container per complete asset entry of the node."""
-        containers: list[JbData] = []
-        for asset in node_assets(self.node):
-            container = self.get_container(asset)
-            containers.append(container if container is not None else self.create_container(asset))
-        return containers
+        """Nothing is selected scene-wide: an import takes the active asset of the bridge."""
+        return []
 
     def walk(self, root) -> list[JbData]:
         result = []

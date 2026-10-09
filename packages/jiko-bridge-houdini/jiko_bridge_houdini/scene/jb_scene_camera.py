@@ -23,7 +23,11 @@ class JbSceneCamera(JbSceneTemp):
             self.message(f"Cannot read FBX cameras: {source} ({error})")
             return False
         try:
-            cameras = [node for node in parent.allSubChildren() if node.type().name() == "cam"]
+            cameras = [
+                node
+                for node in parent.allSubChildren()
+                if isinstance(node, hou.ObjNode) and node.type().name() == "cam"
+            ]
             for node in cameras:
                 self._author_camera(node, parent)
             return bool(cameras)
@@ -49,8 +53,8 @@ class JbSceneCamera(JbSceneTemp):
     def _animation_frames(node: hou.ObjNode, root: hou.ObjNode) -> list[float]:
         """Every frame one camera node is animated on, sampled off a CHOP when it has none."""
         frames: set[float] = set()
-        ancestor: hou.OpNode | None = node
-        while ancestor is not None:
+        ancestor: hou.Node | None = node
+        while isinstance(ancestor, hou.OpNode):
             for parm in ancestor.parms():
                 frames.update(keyframe.frame() for keyframe in parm.keyframes())
             ancestor = ancestor.parent()
@@ -89,7 +93,9 @@ class JbSceneCamera(JbSceneTemp):
         unit = 1.0 / (100.0 * UsdGeom.GetStageMetersPerUnit(camera.GetPrim().GetStage()))
         width = 25.4 * unit * value("aperture", 1.41732)
         camera.CreateHorizontalApertureAttr().Set(width)
-        camera.CreateVerticalApertureAttr().Set(width * value("resy", 1080.0) / value("resx", 1920.0))
+        camera.CreateVerticalApertureAttr().Set(
+            width * value("resy", 1080.0) / value("resx", 1920.0)
+        )
         camera.CreateFocalLengthAttr().Set(unit * value("focal", 50.0))
         near, far = node.parm("near"), node.parm("far")
         camera.CreateClippingRangeAttr().Set(

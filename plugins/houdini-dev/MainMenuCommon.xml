@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mainMenu>
+  <menuBar>
+    <subMenu id="jiko_bridge_menu">
+      <label>Jiko Bridge</label>
+      <insertBefore>help_menu</insertBefore>
+
+      <scriptItem id="jiko_bridge_import">
+        <label>Import</label>
+        <scriptCode><![CDATA[
+import hou
+import jiko_bridge_houdini
+
+jiko_bridge_houdini.JbCommands(hou.hipFile).import_assets()
+]]></scriptCode>
+      </scriptItem>
+
+      <separatorItem/>
+
+      <scriptItem id="jiko_bridge_settings">
+        <label>Settings...</label>
+        <scriptCode><![CDATA[
+import jiko_bridge_houdini
+
+jiko_bridge_houdini.show_settings()
+]]></scriptCode>
+      </scriptItem>
+    </subMenu>
+  </menuBar>
+</mainMenu>

@@ -9,7 +9,7 @@ from jiko_bridge_houdini.jb_types import (
 )
 from jiko_bridge_houdini.jb_utils import report
 from jiko_bridge_houdini.scene.jb_scene import JbScene
-from jiko_bridge_houdini.utils.jb_utils_params import add_asset, node_assets
+from jiko_bridge_houdini.utils.jb_nodes import is_lop_network, network_editor_node, place_asset
 
 
 class JbAssetImporter(JbAssetImporterBase):
@@ -57,25 +57,38 @@ class JbAssetSolo(JbAssetSoloBase):
 
 
 class JbCommands:
-    """Single entry point of the plugin: HDA callbacks and scripted use."""
+    """Single entry point of the plugin: the commands the UI calls."""
 
     def __init__(self, source: JbSource):
         self.source = source
+        self.settings = JbSettings(source)
         self.asset_import = JbAssetImporter(source)
         self.asset_export = JbAssetExporter(source)
         self.asset_solo = JbAssetSolo(source)
 
     def import_assets(self) -> None:
-        """Import the assets the node lists, or keep the active one when it lists none."""
+        """Import the active asset of the bridge into the network of the artist."""
         scene = self.asset_import.scene
-        assets = node_assets(self.source)
-        if not assets:
-            asset = self.asset_import.api.get_active_asset()
-            if asset is None:
-                return
-            add_asset(self.source, asset)
-            assets = [asset]
-        self.asset_import.import_assets(assets)
+        network = network_editor_node()
+        if not is_lop_network(network):
+            report(
+                self.asset_import.logger,
+                f"Asset import needs a LOP network, {network.path()} is not one.",
+                box="Jiko Bridge imports into a LOP network only.\n\n"
+                "Switch the network editor to /stage and import again.",
+            )
+            return
+        asset = self.asset_import.api.get_active_asset()
+        if asset is None:
+            report(
+                self.asset_import.logger,
+                "No active asset in Jiko Bridge.",
+                box="Jiko Bridge has no active asset.\n\n"
+                "Pick an asset in the app and import again.",
+            )
+            return
+        self.asset_import.import_assets([asset])
+        place_asset(network, self.settings.get("cache_path"), asset)
         if scene.messages:
             report(scene.logger, scene.report())
 

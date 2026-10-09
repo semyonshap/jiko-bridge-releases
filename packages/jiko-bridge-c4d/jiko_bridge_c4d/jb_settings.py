@@ -111,9 +111,7 @@ class JbSettingsDialog(c4d.gui.GeDialog):
         self.AddCheckbox(
             IDC_SETTINGS_IMPORT_WITH_MATERIALS, c4d.BFH_LEFT, 0, 0, name="Import with materials"
         )
-        self.AddCheckbox(
-            IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space"
-        )
+        self.AddCheckbox(IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space")
 
         self.AddStaticText(0, c4d.BFH_LEFT, 0, 0, name="Export Format:")
         self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT, 0, 0)

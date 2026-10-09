@@ -105,17 +105,23 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                 asset_model.asset_name,
             )
             return
-        filepath = self.scene.export_with_temp(objects, ext)
+        exported = self.scene.export_with_temp(objects, ext)
 
-        if not filepath:
+        if not exported:
             return
+
+        filepath, meters = exported
+
+        properties = AssetModel.build_properties(
+            metersPerUnit=meters, upAxis=self.scene.up_axis
+        )
 
         asset.files = [
             AssetFile(
                 filepath=filepath,
                 asset_type=file.asset_type,
                 bridge_type=file.bridge_type,
-                properties=self.scene.export_properties(),
+                properties=properties,
             )
         ]
 
@@ -124,15 +130,21 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
     def _create_new_asset(self, objects: list[JbObjectT | JbContainerT]) -> None:
         fmt = self.settings_class(self.source).get_export_format()
 
-        filepath = self.scene.export_with_temp(objects, fmt)
-        if not filepath:
+        exported = self.scene.export_with_temp(objects, fmt)
+        if not exported:
             self.logger.error("Export failed.")
             return
+
+        filepath, meters = exported
+
+        properties = AssetModel.build_properties(
+            metersPerUnit=meters, upAxis=self.scene.up_axis
+        )
 
         asset = self.api.create_asset(
             AssetModel(
                 files=[
-                    AssetFile(filepath=filepath, properties=self.scene.export_properties())
+                    AssetFile(filepath=filepath, properties=properties)
                 ]
             )
         )

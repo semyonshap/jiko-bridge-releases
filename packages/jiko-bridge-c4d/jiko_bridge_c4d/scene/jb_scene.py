@@ -2,18 +2,22 @@ import os
 from typing import Optional
 
 import c4d
+from jiko_bridge_c4d.jb_settings import JbSettings
 from jiko_bridge_c4d.jb_types import JbSource
 from jiko_bridge_c4d.materials.jb_material_importer import JbMaterialImporter
-from jiko_bridge_c4d.scene.jb_scene_file import EXPORT_UP_AXIS, JbSceneFile, meters_per_unit
-from jiko_bridge_client import AssetModel, PropertyValue
+from jiko_bridge_c4d.scene.jb_scene_file import JbSceneFile
+from jiko_bridge_client import AssetModel, JbExportResult
 
 
 class JbScene(JbSceneFile):
     """High-level import / export operations for the active C4D scene."""
 
+    up_axis = "Y"
+
     def __init__(self, source: JbSource):
         super().__init__()
         self._source = source
+        self.settings = JbSettings(source)
         self.materials = JbMaterialImporter(source, self)
 
     @property
@@ -27,14 +31,14 @@ class JbScene(JbSceneFile):
         if asset.files_of("material"):
             self.merge_duplicates_materials(asset.scene_key)
 
-    def import_with_temp(self, file_path, target) -> None:
+    def import_with_temp(self, file, target) -> None:
         with self.temp_source(debug=False) as tmp_doc:
-            if not self.import_file(file_path):
-                self.logger.warning("No objects imported for file: %s", file_path)
+            if not self.import_file(file):
+                self.logger.warning("No objects imported for file: %s", file.filepath)
                 return
             self._copy_source(tmp_doc, self.source, target)
 
-    def export_with_temp(self, src, ext) -> Optional[str]:
+    def export_with_temp(self, src, ext) -> JbExportResult:
         for obj in src:
             if obj.CheckType(c4d.Oinstance):
                 linked = obj[c4d.INSTANCEOBJECT_LINK]
@@ -57,9 +61,6 @@ class JbScene(JbSceneFile):
             )
             self._make_editable(editable_objects)
             return self.export_file(ext)
-
-    def export_properties(self) -> Optional[dict[str, PropertyValue]]:
-        return {"upAxis": EXPORT_UP_AXIS, "metersPerUnit": meters_per_unit(self.source)}
 
     def get_project_filepath(self) -> Optional[str]:
         path = self.source.GetDocumentPath()

@@ -1,7 +1,7 @@
 from typing import Optional
 
 import bpy
-from jiko_bridge_client import AssetModel
+from jiko_bridge_client import AssetModel, JbExportResult
 
 from ..jb_types import JbSource
 from ..materials.jb_material_importer import JbMaterialImporter
@@ -10,6 +10,8 @@ from .jb_scene_temp import JBSceneTemp
 
 class JbScene(JBSceneTemp):
     """High-level operations for the active Blender scene."""
+
+    up_axis = "Y"
 
     def __init__(self, source: JbSource):
         super().__init__()
@@ -27,16 +29,16 @@ class JbScene(JBSceneTemp):
         if asset.files_of("material"):
             self.merge_duplicates_materials(asset.scene_key)
 
-    def import_with_temp(self, file_path, target) -> None:
+    def import_with_temp(self, file, target) -> None:
         with self.temp_source(debug=False) as temp:
             with self._view3d_context(temp):
-                if not self.import_file(file_path):
-                    self.logger.warning("No objects imported for file: %s", file_path)
+                if not self.import_file(file):
+                    self.logger.warning("No objects imported for file: %s", file.filepath)
                     return
 
             self._copy_source([temp.collection], target)
 
-    def export_with_temp(self, src, ext) -> Optional[str]:
+    def export_with_temp(self, src, ext) -> JbExportResult:
         with self.temp_source(src, debug=False) as temp:
             col = temp.collection
             if not col or not col.objects:

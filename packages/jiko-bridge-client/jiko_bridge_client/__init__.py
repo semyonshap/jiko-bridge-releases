@@ -13,6 +13,7 @@ from .api import DEFAULT_PORT, JbAPI
 from .commands import JbAssetExporterABC, JbAssetImporterABC, JbAssetSoloABC
 from .contracts import (
     JbContainerT,
+    JbExportResult,
     JbMaterialImporterABC,
     JbMaterialT,
     JbMatrixT,
@@ -41,6 +42,7 @@ __all__ = [
     "JB_ENV",
     # contracts
     "JbSceneABC",
+    "JbExportResult",
     "JbMaterialImporterABC",
     "JbSettingsABC",
     # commands

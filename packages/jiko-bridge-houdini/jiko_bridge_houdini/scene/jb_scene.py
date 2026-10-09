@@ -12,6 +12,8 @@ from jiko_bridge_houdini.scene.jb_scene_file import JbSceneFile
 class JbScene(JbSceneFile):
     """Houdini implementation of jb_scene operations."""
 
+    up_axis = "Y"
+
     materials: JbMaterialImporter
 
     def __init__(self, source: JbSource):
@@ -35,15 +37,15 @@ class JbScene(JbSceneFile):
         """The node the running import is driven from."""
         return self.node
 
-    def import_with_temp(self, file_path: str, target: JbContainer) -> None:
+    def import_with_temp(self, file, target: JbContainer) -> None:
         """Import one model file, then author it into the container as a reference."""
-        source = source_path(file_path)
+        source = source_path(file.filepath)
         if Path(source).suffix.lower() in (".usd", ".usda", ".usdc", ".usdz"):
             path = source
         else:
             with self.temp_source(debug=False) as stage:
-                if not self.import_file(file_path):
-                    self.logger.warning("No objects imported for file: %s", file_path)
+                if not self.import_file(file):
+                    self.logger.warning("No objects imported for file: %s", file.filepath)
                     return
                 root = self.container_root(target)
                 geometry = self._save_geometry(stage, target)

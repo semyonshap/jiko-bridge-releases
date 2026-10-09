@@ -1,3 +1,4 @@
+import os
 from typing import Optional
 
 import bpy
@@ -91,6 +92,7 @@ class JbSceneContainer(JbSceneObjects):
         container["jb_asset_name"] = asset.asset_name or ""
         container["jb_asset_type"] = file.asset_type or "" if file else ""
         container["jb_vault_name"] = asset.vault_name or ""
+        container["jb_file_name"] = os.path.basename(file.filepath or "") if file else ""
 
     def get_asset_data_from_container(self, container) -> Optional[AssetModel]:
         return AssetModel.from_container_fields(

@@ -59,20 +59,6 @@ class JbSceneTemp(JbSceneInstance):
     # Geometry transforms
     # ------------------------------------------------------------------
 
-    def _project_scale(self, doc: c4d.documents.BaseDocument, factor: float = 0.01) -> None:
-        objects = self.walk(doc.GetObjects())
-        for obj in objects:
-            if obj.IsInstanceOf(c4d.Opolygon):
-                points = obj.GetAllPoints()
-                if points:
-                    obj.SetAllPoints([p * factor for p in points])
-                    obj.Message(c4d.MSG_UPDATE)
-
-            pos = obj.GetRelPos()
-            obj.SetRelPos(pos * factor)
-
-        self.logger.debug("Project scale: %s objects", len(objects))
-
     def _make_editable(self, objects: list[c4d.BaseObject]) -> None:
         """Convert generators to polygons (MCOMMAND_MAKEEDITABLE)."""
         count = 0

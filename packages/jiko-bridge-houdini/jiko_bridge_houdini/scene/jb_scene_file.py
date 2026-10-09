@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 import hou
+from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_utils import source_path
 from jiko_bridge_houdini.scene.jb_scene_camera import JbSceneCamera
 
@@ -11,29 +12,36 @@ from jiko_bridge_houdini.scene.jb_scene_camera import JbSceneCamera
 class JbSceneFile(JbSceneCamera):
     """Houdini implementation of file operations."""
 
-    def import_file(self, file_path: str) -> bool:
+    def import_file(self, file) -> bool:
         """Convert one model file into the temporary scene of the running import."""
-        source = source_path(file_path)
+        source = source_path(file.filepath)
         suffix = Path(source).suffix.lower()
         if suffix in (".abc",):
-            return self._import_alembic(source)
+            return self._import_alembic(file)
         if suffix == ".fbx":
-            return self._import_fbx(file_path)
+            return self._import_fbx(file)
         self.message(
             f"Cannot import {source}: {suffix or 'no extension'} is not a convertible format"
         )
         return False
 
-    def _import_fbx(self, file_path: str) -> bool:
+    def _import_fbx(self, file) -> bool:
         """Bake one FBX source into the temp scene: its cameras and its geometry."""
-        source = source_path(file_path)
+        source = source_path(file.filepath)
         cameras = self._fbx_cameras(source)
-        geometry = self._load_geometry(source, report=not cameras)
+        meters = self._import_meters_per_unit(file)
+        geometry = self._load_geometry(source, meters, report=not cameras)
         if geometry is None:
             return cameras
         self._fbx_placeholders(geometry)
         self._convert_geometry(source, geometry)
         return True
+
+    def _import_meters_per_unit(self, file) -> float:
+        """Metres in one unit of a file, or one when the import keeps the file units."""
+        if not self.settings.get_convert_space():
+            return 1.0
+        return AssetModel.file_meters_per_unit(file)
 
     def _fbx_placeholders(self, geometry: hou.Geometry) -> None:
         """Bake the placement attributes of every FBX placeholder into one transform matrix."""
@@ -81,9 +89,10 @@ class JbSceneFile(JbSceneCamera):
         )
         return placeholder, transform
 
-    def _import_alembic(self, source: str) -> bool:
+    def _import_alembic(self, file) -> bool:
         """Convert an Alembic file, marking the quads its placeholders ask for."""
-        geometry = self._load_geometry(source)
+        source = source_path(file.filepath)
+        geometry = self._load_geometry(source, self._import_meters_per_unit(file))
         if geometry is None:
             return False
         self._alembic_names(geometry)
@@ -116,7 +125,9 @@ class JbSceneFile(JbSceneCamera):
             matrix = hou.Matrix4(prim.intrinsicValue("packedfulltransform"))
             prim.setAttribValue(transform, matrix.asTuple())
 
-    def _load_geometry(self, source: str, report: bool = True) -> hou.Geometry | None:
+    def _load_geometry(
+        self, source: str, meters_per_unit: float = 1.0, report: bool = True
+    ) -> hou.Geometry | None:
         """Geometry of one convertible file, or None when the file cannot be read."""
         geometry = hou.Geometry()
         try:
@@ -125,6 +136,11 @@ class JbSceneFile(JbSceneCamera):
             if report:
                 self.message(f"Cannot read model file: {source} ({error})")
             return None
+
+        if abs(meters_per_unit - 1.0) > 1e-9:
+            scale = hou.Vector3(meters_per_unit, meters_per_unit, meters_per_unit)
+            geometry.transform(hou.hmath.buildScale(scale))
+
         return geometry
 
     def _convert_geometry(self, source: str, geometry: hou.Geometry) -> None:

@@ -139,7 +139,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         container = self.scene.create_container(asset, files[0])
         for file in files:
             if self.scene.get_container(asset) is None:
-                self.scene.import_with_temp(cast(str, file.filepath), container)
+                self.scene.import_with_temp(file, container)
         self._containers[asset.scene_key] = container
         self._convert_container(container)
         return container

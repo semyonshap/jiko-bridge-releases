@@ -32,6 +32,17 @@ class JbSettings(JbSettingsBase):
         if parm is not None:
             parm.set(enabled)
 
+    def get_convert_space(self) -> bool:
+        """Whether imported files are converted to metres, enabled by default."""
+        parm = self.source.parm("convert_space")
+        return bool(parm.eval()) if parm is not None else True
+
+    def set_convert_space(self, enabled: bool) -> None:
+        """Store the conversion toggle on the HDA."""
+        parm = self.source.parm("convert_space")
+        if parm is not None:
+            parm.set(enabled)
+
     def load_solo(self) -> list[list]:
         """Reserved by the common DCC interface."""
         self.logger.warning("Houdini JbSettings.load_solo is not implemented.")

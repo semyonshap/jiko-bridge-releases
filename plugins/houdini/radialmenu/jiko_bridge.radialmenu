@@ -1,0 +1,9 @@
+{
+	"fileversion":"20.5.110",
+	"name":"jiko_bridge",
+	"categories":"Jiko Bridge",
+	"pane":"network",
+	"label":"Jiko Bridge",
+	"type":"script_submenu",
+	"script":"import hou\n\ndef import_assets(**kwargs):\n    node = kwargs['pane'].pwd()\n    button = node.parm('import') if node is not None else None\n    if button is None:\n        hou.ui.setStatusMessage('Point the network editor at a Jiko Bridge node.', severity=hou.severityType.Warning)\n        return\n    button.pressButton()\n\nentries = {\n    'n': {\n        'type':'script_action',\n        'label':'Import',\n        'script':import_assets,\n    },\n}\n\nradialmenu.setRadialMenu(entries)"
+}

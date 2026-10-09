@@ -10,16 +10,17 @@ class JBSceneTemp(JbSceneFile):
     """Scene-level operations: temporary scene contexts."""
 
     @contextmanager
-    def temp_source(self, objects=None, unit_scale=1.0, debug=False):
+    def temp_source(self, objects=None, debug=False):
         temp = bpy.data.scenes.new("_jb_temp_scene")
 
         if not isinstance(temp, bpy.types.Scene):
             raise TypeError("temp must be a Scene")
 
+        source = self.source.scene
         settings = temp.unit_settings
-        if settings is not None:
-            settings.system = "METRIC"
-            settings.scale_length = unit_scale
+        if settings is not None and source is not None:
+            settings.system = source.unit_settings.system
+            settings.scale_length = source.unit_settings.scale_length
 
         try:
             with self.source.temp_override(scene=temp):

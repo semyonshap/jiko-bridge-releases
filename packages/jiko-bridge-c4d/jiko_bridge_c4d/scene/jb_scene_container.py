@@ -1,3 +1,4 @@
+import os
 from typing import Optional
 
 import c4d
@@ -50,6 +51,7 @@ class JbSceneContainer(JbSceneObjects):
         self._set_user_data(container, "assetName", asset.asset_name)
         if file:
             self._set_user_data(container, "assetType", file.asset_type)
+            self._set_user_data(container, "fileName", os.path.basename(file.filepath or ""))
 
     def get_asset_data_from_container(self, container) -> Optional[AssetModel]:
         fields: dict = {}

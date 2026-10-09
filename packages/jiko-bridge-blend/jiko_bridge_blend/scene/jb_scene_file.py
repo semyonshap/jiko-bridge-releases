@@ -2,9 +2,9 @@ import os
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Optional
 
 import bpy
+from jiko_bridge_client import AssetModel, JbExportResult
 
 from .jb_scene_instance import JbSceneInstance
 
@@ -21,7 +21,8 @@ class JbSceneFile(JbSceneInstance):
         filename = f"tmp_{uuid.uuid4().hex}.{ext}"
         return os.path.join(self.cache_path, filename)
 
-    def import_file(self, file_path) -> bool:
+    def import_file(self, file) -> bool:
+        file_path = file.filepath
         if not os.path.exists(file_path):
             self.logger.error("Import file not found: %s", file_path)
             return False
@@ -42,9 +43,10 @@ class JbSceneFile(JbSceneInstance):
             self.logger.error("Unsupported file extension: %s", ext)
             return False
 
-        return handler(file_path)
+        return handler(file)
 
-    def _import_fbx(self, file_path) -> bool:
+    def _import_fbx(self, file) -> bool:
+        file_path = file.filepath
         self.logger.debug("Importing FBX asset: %s", file_path)
         try:
             bpy.ops.import_scene.fbx(
@@ -57,47 +59,53 @@ class JbSceneFile(JbSceneInstance):
             return False
         return True
 
-    def _import_alembic(self, file_path: str) -> bool:
+    def _import_alembic(self, file) -> bool:
         try:
-            bpy.ops.wm.alembic_import(filepath=file_path, as_background_job=False)
+            bpy.ops.wm.alembic_import(
+                filepath=file.filepath,
+                as_background_job=False,
+                scale=AssetModel.file_meters_per_unit(file),
+            )
         except Exception as e:
             self.logger.error("Alembic import failed: %s", e)
             return False
         return True
 
-    def _import_obj(self, file_path: str) -> bool:
+    def _import_obj(self, file) -> bool:
         try:
-            bpy.ops.wm.obj_import(filepath=file_path)
+            bpy.ops.wm.obj_import(filepath=file.filepath)
         except Exception as e:
             self.logger.error("OBJ import failed: %s", e)
             return False
         return True
 
-    def _import_usd(self, file_path: str) -> bool:
+    def _import_usd(self, file) -> bool:
         try:
-            bpy.ops.wm.usd_import(filepath=file_path)
+            bpy.ops.wm.usd_import(filepath=file.filepath)
         except Exception as e:
             self.logger.error("USD import failed: %s", e)
             return False
         return True
 
-    def _import_gltf(self, file_path: str) -> bool:
+    def _import_gltf(self, file) -> bool:
         try:
-            bpy.ops.import_scene.gltf(filepath=file_path)
+            bpy.ops.import_scene.gltf(filepath=file.filepath)
         except Exception as e:
             self.logger.error("GLTF import failed: %s", e)
             return False
         return True
 
-    def export_file(self, ext) -> Optional[str]:
+    def _meters_per_unit(self) -> float:
+        """Metres in one Blender unit of the scene being exported."""
+        scene = self.source.scene
+        return scene.unit_settings.scale_length if scene else 1.0
+
+    def export_file(self, ext) -> JbExportResult:
         """Exports the current Blender scene to a file."""
         file_path = self.get_temp_path(ext)
         handler = {
             "fbx": self._export_fbx,
             "abc": self._export_alembic,
-            "glb": self._export_gltf,
-            "obj": self._export_obj,
-            "usd": self._export_usd,
         }.get(ext)
 
         if not handler:
@@ -106,7 +114,7 @@ class JbSceneFile(JbSceneInstance):
 
         return handler(file_path)
 
-    def _export_fbx(self, file_path) -> Optional[str]:
+    def _export_fbx(self, file_path) -> JbExportResult:
         try:
             bpy.ops.export_scene.fbx(
                 filepath=file_path,
@@ -120,12 +128,12 @@ class JbSceneFile(JbSceneInstance):
                 axis_forward="-Z",
             )
             self.logger.info("FBX exported: %s", file_path)
-            return file_path
+            return file_path, self._meters_per_unit()
         except Exception as e:
             self.logger.error("FBX export failed: %s", e)
             return None
 
-    def _export_alembic(self, file_path: str) -> Optional[str]:
+    def _export_alembic(self, file_path: str) -> JbExportResult:
         try:
             bpy.ops.wm.alembic_export(
                 filepath=file_path,
@@ -133,26 +141,7 @@ class JbSceneFile(JbSceneInstance):
                 face_sets=True,
             )
             self.logger.info("Alembic exported: %s", file_path)
-            return file_path
+            return file_path, self._meters_per_unit()
         except Exception as e:
             self.logger.error("Alembic export failed: %s", e)
             return None
-
-    def _export_gltf(self, file_path: str) -> Optional[str]:
-        try:
-            bpy.ops.export_scene.gltf(
-                filepath=file_path,
-                use_selection=False,
-                export_format="GLB",
-            )
-            self.logger.info("GLTF exported: %s", file_path)
-            return file_path
-        except Exception as e:
-            self.logger.error("GLTF export failed: %s", e)
-            return None
-
-    def _export_obj(self, _file_path: str):
-        self.logger.warning("OBJ export not implemented yet")
-
-    def _export_usd(self, _file_path: str):
-        self.logger.warning("USD export not implemented yet")

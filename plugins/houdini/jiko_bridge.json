@@ -1,0 +1,11 @@
+{
+  "env": [
+    {
+      "JIKO_BRIDGE": "C:/Users/Semyon/Documents/projects/jiko-bridge-releases/plugins/houdini"
+    },
+    {
+      "JIKO_BRIDGE_CACHE": "$HIP/cache/jiko-bridge"
+    }
+  ],
+  "path": "$JIKO_BRIDGE"
+}

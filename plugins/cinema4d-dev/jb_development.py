@@ -57,10 +57,11 @@ def register_reload_command() -> None:
 
 
 def reload_implementation() -> bool:
-    """Replace source modules while preserving the registered C4D commands."""
+    """Replace the source modules behind the registered commands."""
     stable = set(_STABLE_MODULES)
     previous = {name: mod for name, mod in sys.modules.items() if _owned(name)}
     stale = previous.get("jiko_bridge_c4d.jb_plugin")
+
     for name in previous:
         if name not in stable:
             sys.modules.pop(name, None)
@@ -72,7 +73,9 @@ def reload_implementation() -> bool:
         # Commit only after all new imports succeed: the registered command looks
         # JbCommandsPopup up in the globals of the module it was registered from.
         if stale is not None and stale is not plugin:
-            stale.JbCommandsPopup = plugin.JbCommandsPopup  # type: ignore[attr-defined]
+            stale.__dict__.update(  # type: ignore[attr-defined]
+                {key: value for key, value in plugin.__dict__.items() if not key.startswith("__")}
+            )
     except Exception:
         for name in list(sys.modules):
             if _owned(name):

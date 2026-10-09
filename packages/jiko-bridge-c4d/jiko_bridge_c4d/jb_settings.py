@@ -5,6 +5,7 @@ IDC_SETTINGS_COMBO = 3001
 IDC_SETTINGS_OK = 3002
 IDC_SETTINGS_CANCEL = 3003
 IDC_SETTINGS_IMPORT_WITH_MATERIALS = 3004
+IDC_SETTINGS_CONVERT_SPACE = 3005
 
 COMBO_OPTIONS_EXPORT_FORMAT = [
     "fbx",
@@ -21,6 +22,7 @@ class JbSettings(JbSettingsBase):
 
     _SETTING_EXPORT_FORMAT = 1057234
     _SETTING_IMPORT_WITH_MATERIALS = 1057235
+    _SETTING_CONVERT_SPACE = 1057236
 
     def __init__(self, doc: c4d.documents.BaseDocument):
         self._doc = doc
@@ -62,6 +64,16 @@ class JbSettings(JbSettingsBase):
         bc.SetBool(self._SETTING_IMPORT_WITH_MATERIALS, enabled)
         self._save_container(bc)
 
+    def get_convert_space(self) -> bool:
+        """Whether imported files are converted to the document units and Y up axis."""
+        return self._get_container().GetBool(self._SETTING_CONVERT_SPACE, True)
+
+    def set_convert_space(self, enabled: bool) -> None:
+        """Store the import conversion toggle in the document."""
+        bc = self._get_container()
+        bc.SetBool(self._SETTING_CONVERT_SPACE, enabled)
+        self._save_container(bc)
+
     def load_solo(self) -> list[list]:
         """Return the stored solo selections, newest first."""
         root_bc = self._doc.GetDataInstance().GetContainer(self._SOLO_ID)
@@ -99,6 +111,9 @@ class JbSettingsDialog(c4d.gui.GeDialog):
         self.AddCheckbox(
             IDC_SETTINGS_IMPORT_WITH_MATERIALS, c4d.BFH_LEFT, 0, 0, name="Import with materials"
         )
+        self.AddCheckbox(
+            IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space"
+        )
 
         self.AddStaticText(0, c4d.BFH_LEFT, 0, 0, name="Export Format:")
         self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT, 0, 0)
@@ -117,6 +132,7 @@ class JbSettingsDialog(c4d.gui.GeDialog):
 
     def InitValues(self):
         self.SetBool(IDC_SETTINGS_IMPORT_WITH_MATERIALS, self._settings.get_import_with_materials())
+        self.SetBool(IDC_SETTINGS_CONVERT_SPACE, self._settings.get_convert_space())
         index = COMBO_OPTIONS_EXPORT_FORMAT.index(self._settings.get_export_format())
         self.SetInt32(IDC_SETTINGS_COMBO, index)
         return True
@@ -126,6 +142,7 @@ class JbSettingsDialog(c4d.gui.GeDialog):
             self._settings.set_import_with_materials(
                 self.GetBool(IDC_SETTINGS_IMPORT_WITH_MATERIALS)
             )
+            self._settings.set_convert_space(self.GetBool(IDC_SETTINGS_CONVERT_SPACE))
             self._settings.set_export_format(self.GetInt32(IDC_SETTINGS_COMBO))
             self.Close()
         elif cmd_id == IDC_SETTINGS_CANCEL:

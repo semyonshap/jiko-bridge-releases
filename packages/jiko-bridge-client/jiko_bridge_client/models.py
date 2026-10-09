@@ -65,6 +65,28 @@ class AssetModel:
     files: List[AssetFile] = field(default_factory=list, compare=False)
     properties: Dict[str, PropertyValue] = field(default_factory=dict, compare=False)
 
+    @staticmethod
+    def build_properties(**properties: Optional[PropertyValue]) -> Dict[str, PropertyValue]:
+        """Build file properties, dropping the values a DCC did not provide."""
+        return {key: value for key, value in properties.items() if value is not None}
+
+    @staticmethod
+    def file_meters_per_unit(file: AssetFile) -> float:
+        """Metres in one unit of a file, read off its exported properties."""
+        meters = (file.properties or {}).get("metersPerUnit")
+        if isinstance(meters, (int, float)) and not isinstance(meters, bool) and meters > 0:
+            return float(meters)
+        return 1.0
+
+    @staticmethod
+    def file_up_axis(file: AssetFile) -> Optional[str]:
+        """Up axis a file declares, normalized to X, Y or Z; None when it declares none."""
+        axis = (file.properties or {}).get("upAxis")
+        if not isinstance(axis, str):
+            return None
+
+        return next((letter for letter in axis.upper() if letter in "XYZ"), None)
+
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
 

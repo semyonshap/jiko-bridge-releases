@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import urllib.error
-from typing import Any, Optional, ClassVar, Dict, List, Tuple, TypedDict, Generator, Generic, TypeVar, cast, TypeAlias
+from typing import Any, Optional, ClassVar, Dict, List, Tuple, TypedDict, Union, Generator, Generic, TypeAlias, TypeVar, cast
 import re
 from dataclasses import dataclass, field
 import platform
@@ -70,17 +70,21 @@ def log_http(logger: logging.Logger, method: str, endpoint: str, payload: Option
 # Data models shared by every Jiko Bridge integration.
 # Code by Semyon Shapoval, 2026
 
+PropertyPrimitive = Union[str, float, bool]
+PropertyValue = Union[PropertyPrimitive, List[PropertyPrimitive]]
+
 @dataclass
 class AssetFile:
     """Represents a file associated with an asset."""
     filepath: Optional[str] = None
     asset_type: Optional[str] = None
     bridge_type: Optional[str] = None
+    properties: Optional[Dict[str, PropertyValue]] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> 'AssetFile':
         """Create an AssetFile instance from a dictionary."""
-        return cls(filepath=data.get('filepath', None), asset_type=data.get('assetType', None), bridge_type=data.get('bridgeType', None))
+        return cls(filepath=data.get('filepath', None), asset_type=data.get('assetType', None), bridge_type=data.get('bridgeType', None), properties=data.get('properties', None))
 
     def to_dict(self) -> dict:
         """Convert the AssetFile instance to a dictionary."""
@@ -91,6 +95,8 @@ class AssetFile:
             result['assetType'] = self.asset_type
         if self.bridge_type:
             result['bridgeType'] = self.bridge_type
+        if self.properties:
+            result['properties'] = self.properties
         return result
 
 @dataclass
@@ -102,6 +108,28 @@ class AssetModel:
     asset_name: Optional[str] = None
     active_type: Optional[str] = field(default=None, compare=False)
     files: List[AssetFile] = field(default_factory=list, compare=False)
+    properties: Dict[str, PropertyValue] = field(default_factory=dict, compare=False)
+
+    @staticmethod
+    def build_properties(**properties: Optional[PropertyValue]) -> Dict[str, PropertyValue]:
+        """Build file properties, dropping the values a DCC did not provide."""
+        return {key: value for key, value in properties.items() if value is not None}
+
+    @staticmethod
+    def file_meters_per_unit(file: AssetFile) -> float:
+        """Metres in one unit of a file, read off its exported properties."""
+        meters = (file.properties or {}).get('metersPerUnit')
+        if isinstance(meters, (int, float)) and (not isinstance(meters, bool)) and (meters > 0):
+            return float(meters)
+        return 1.0
+
+    @staticmethod
+    def file_up_axis(file: AssetFile) -> Optional[str]:
+        """Up axis a file declares, normalized to X, Y or Z; None when it declares none."""
+        axis = (file.properties or {}).get('upAxis')
+        if not isinstance(axis, str):
+            return None
+        return next((letter for letter in axis.upper() if letter in 'XYZ'), None)
 
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
@@ -137,7 +165,7 @@ class AssetModel:
     @classmethod
     def from_dict(cls, data: dict) -> 'AssetModel':
         """Create an AssetModel instance from a dictionary."""
-        return cls(vault_name=data.get('vaultName'), pack_name=data.get('packName'), asset_name=data.get('assetName'), files=[AssetFile.from_dict(f) for f in data.get('files', [])])
+        return cls(vault_name=data.get('vaultName'), pack_name=data.get('packName'), asset_name=data.get('assetName'), files=[AssetFile.from_dict(f) for f in data.get('files', [])], properties=data.get('properties') or {})
 
     def to_dict(self) -> dict:
         """Convert the AssetModel instance to a dictionary."""
@@ -153,6 +181,8 @@ class AssetModel:
             result['assetName'] = self.asset_name
         if files:
             result['files'] = [f.to_dict() for f in files]
+        if self.properties:
+            result['properties'] = self.properties
         return result
 
 class JbPlaceholderInfo(TypedDict):
@@ -239,6 +269,7 @@ JbMatrixT = TypeVar('JbMatrixT')
 JbContainerT = TypeVar('JbContainerT')
 JbObjectT = TypeVar('JbObjectT')
 JbMaterialT = TypeVar('JbMaterialT')
+JbExportResult: 'TypeAlias' = Optional[tuple[str, float]]
 
 class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
     """Abstract base class for per-scene settings storage.
@@ -262,6 +293,13 @@ class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
     @abstractmethod
     def set_import_with_materials(self, enabled: 'bool') -> 'None':
         """Store whether model import also imports materials."""
+
+    def get_convert_space(self) -> 'bool':
+        """Whether an imported file is converted to the scene units and up axis."""
+        return False
+
+    def set_convert_space(self, enabled: 'bool') -> 'None':
+        """Store whether an imported file is converted to the scene units and up axis."""
 
     @abstractmethod
     def load_solo(self) -> 'list[list[JbContainerT]]':
@@ -401,21 +439,30 @@ class JbSceneABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbM
     def create_placeholder(self, asset_model: 'AssetModel', transform: 'JbMatrixT', source: 'JbSourceT') -> 'JbObjectT':
         """Create a placeholder object in the scene based on the info."""
 
+    @property
     @abstractmethod
-    def import_file(self, file_path: 'str') -> 'bool':
-        """Import a file into the active scene."""
+    def up_axis(self) -> 'str':
+        """Up axis the scene writes into exported files."""
 
     @abstractmethod
-    def _import_fbx(self, file_path: 'str') -> 'bool':
-        ...
+    def import_file(self, file: 'AssetFile') -> 'bool':
+        """Import an asset file into the active scene."""
 
     @abstractmethod
-    def export_file(self, ext: 'str') -> 'Optional[str]':
-        """Export the active scene to a file and return its path."""
+    def _import_fbx(self, file: 'AssetFile') -> 'bool':
+        """Import an FBX file into the scene the import works in."""
 
     @abstractmethod
-    def _export_fbx(self, file_path: 'str') -> 'Optional[str]':
-        ...
+    def _import_alembic(self, file: 'AssetFile') -> 'bool':
+        """Import an Alembic file into the scene the import works in."""
+
+    @abstractmethod
+    def export_file(self, ext: 'str') -> 'JbExportResult':
+        """Export the active scene and return the file path with its metres per unit."""
+
+    @abstractmethod
+    def _export_fbx(self, file_path: 'str') -> 'JbExportResult':
+        """Write the scene to an FBX file at the given path."""
 
     @contextmanager
     @abstractmethod
@@ -424,8 +471,8 @@ class JbSceneABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbM
         yield
 
     @abstractmethod
-    def import_with_temp(self, file_path: 'str', target: 'JbContainerT') -> 'None':
-        """Import a file into an isolated scene, then copy to target collection."""
+    def import_with_temp(self, file: 'AssetFile', target: 'JbContainerT') -> 'None':
+        """Import one asset file into an isolated scene, then copy to target collection."""
     materials: 'JbMaterialImporterABC[JbSourceT, JbMaterialT]'
 
     def finish_asset(self, asset: 'AssetModel') -> 'None':
@@ -448,7 +495,7 @@ class JbSceneABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbM
         return '\n'.join(self.messages)
 
     @abstractmethod
-    def export_with_temp(self, src: 'list[JbObjectT | JbContainerT]', ext: 'str') -> 'Optional[str]':
+    def export_with_temp(self, src: 'list[JbObjectT | JbContainerT]', ext: 'str') -> 'JbExportResult':
         """Copy objects to isolated scene, replace instances, export."""
 
     @abstractmethod
@@ -542,19 +589,23 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         if not objects:
             self.logger.error("No objects found in container for asset '%s'. Cannot export.", asset_model.asset_name)
             return
-        filepath = self.scene.export_with_temp(objects, ext)
-        if not filepath:
+        exported = self.scene.export_with_temp(objects, ext)
+        if not exported:
             return
-        asset.files = [AssetFile(filepath=filepath, asset_type=file.asset_type, bridge_type=file.bridge_type)]
+        filepath, meters = exported
+        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
+        asset.files = [AssetFile(filepath=filepath, asset_type=file.asset_type, bridge_type=file.bridge_type, properties=properties)]
         self.api.update_asset(asset)
 
     def _create_new_asset(self, objects: list[JbObjectT | JbContainerT]) -> None:
         fmt = self.settings_class(self.source).get_export_format()
-        filepath = self.scene.export_with_temp(objects, fmt)
-        if not filepath:
+        exported = self.scene.export_with_temp(objects, fmt)
+        if not exported:
             self.logger.error('Export failed.')
             return
-        asset = self.api.create_asset(AssetModel(files=[AssetFile(filepath=filepath)]))
+        filepath, meters = exported
+        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
+        asset = self.api.create_asset(AssetModel(files=[AssetFile(filepath=filepath, properties=properties)]))
         if not asset or not asset.files:
             self.logger.error("No asset found for filepath '%s'", filepath)
             return
@@ -678,7 +729,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         container = self.scene.create_container(asset, files[0])
         for file in files:
             if self.scene.get_container(asset) is None:
-                self.scene.import_with_temp(cast(str, file.filepath), container)
+                self.scene.import_with_temp(file, container)
         self._containers[asset.scene_key] = container
         self._convert_container(container)
         return container
@@ -877,6 +928,17 @@ class JbSettings(JbSettingsBase):
     def set_import_with_materials(self, enabled: bool) -> None:
         """Store the material import toggle on the HDA."""
         parm = self.source.parm('import_with_materials')
+        if parm is not None:
+            parm.set(enabled)
+
+    def get_convert_space(self) -> bool:
+        """Whether imported files are converted to metres, enabled by default."""
+        parm = self.source.parm('convert_space')
+        return bool(parm.eval()) if parm is not None else True
+
+    def set_convert_space(self, enabled: bool) -> None:
+        """Store the conversion toggle on the HDA."""
+        parm = self.source.parm('convert_space')
         if parm is not None:
             parm.set(enabled)
 
@@ -1688,27 +1750,34 @@ class JbSceneCamera(JbSceneTemp):
 class JbSceneFile(JbSceneCamera):
     """Houdini implementation of file operations."""
 
-    def import_file(self, file_path: str) -> bool:
+    def import_file(self, file) -> bool:
         """Convert one model file into the temporary scene of the running import."""
-        source = source_path(file_path)
+        source = source_path(file.filepath)
         suffix = Path(source).suffix.lower()
         if suffix in ('.abc',):
-            return self._import_alembic(source)
+            return self._import_alembic(file)
         if suffix == '.fbx':
-            return self._import_fbx(file_path)
+            return self._import_fbx(file)
         self.message(f"Cannot import {source}: {suffix or 'no extension'} is not a convertible format")
         return False
 
-    def _import_fbx(self, file_path: str) -> bool:
+    def _import_fbx(self, file) -> bool:
         """Bake one FBX source into the temp scene: its cameras and its geometry."""
-        source = source_path(file_path)
+        source = source_path(file.filepath)
         cameras = self._fbx_cameras(source)
-        geometry = self._load_geometry(source, report=not cameras)
+        meters = self._import_meters_per_unit(file)
+        geometry = self._load_geometry(source, meters, report=not cameras)
         if geometry is None:
             return cameras
         self._fbx_placeholders(geometry)
         self._convert_geometry(source, geometry)
         return True
+
+    def _import_meters_per_unit(self, file) -> float:
+        """Metres in one unit of a file, or one when the import keeps the file units."""
+        if not self.settings.get_convert_space():
+            return 1.0
+        return AssetModel.file_meters_per_unit(file)
 
     def _fbx_placeholders(self, geometry: hou.Geometry) -> None:
         """Bake the placement attributes of every FBX placeholder into one transform matrix."""
@@ -1741,9 +1810,10 @@ class JbSceneFile(JbSceneCamera):
         transform = geometry.findPrimAttrib('jiko_transform') or geometry.addAttrib(hou.attribType.Prim, 'jiko_transform', [0.0] * 16)
         return (placeholder, transform)
 
-    def _import_alembic(self, source: str) -> bool:
+    def _import_alembic(self, file) -> bool:
         """Convert an Alembic file, marking the quads its placeholders ask for."""
-        geometry = self._load_geometry(source)
+        source = source_path(file.filepath)
+        geometry = self._load_geometry(source, self._import_meters_per_unit(file))
         if geometry is None:
             return False
         self._alembic_names(geometry)
@@ -1774,7 +1844,7 @@ class JbSceneFile(JbSceneCamera):
             matrix = hou.Matrix4(prim.intrinsicValue('packedfulltransform'))
             prim.setAttribValue(transform, matrix.asTuple())
 
-    def _load_geometry(self, source: str, report: bool=True) -> hou.Geometry | None:
+    def _load_geometry(self, source: str, meters_per_unit: float=1.0, report: bool=True) -> hou.Geometry | None:
         """Geometry of one convertible file, or None when the file cannot be read."""
         geometry = hou.Geometry()
         try:
@@ -1783,6 +1853,9 @@ class JbSceneFile(JbSceneCamera):
             if report:
                 self.message(f'Cannot read model file: {source} ({error})')
             return None
+        if abs(meters_per_unit - 1.0) > 1e-09:
+            scale = hou.Vector3(meters_per_unit, meters_per_unit, meters_per_unit)
+            geometry.transform(hou.hmath.buildScale(scale))
         return geometry
 
     def _convert_geometry(self, source: str, geometry: hou.Geometry) -> None:
@@ -1803,6 +1876,7 @@ class JbSceneFile(JbSceneCamera):
 
 class JbScene(JbSceneFile):
     """Houdini implementation of jb_scene operations."""
+    up_axis = 'Y'
     materials: JbMaterialImporter
 
     def __init__(self, source: JbSource):
@@ -1826,15 +1900,15 @@ class JbScene(JbSceneFile):
         """The node the running import is driven from."""
         return self.node
 
-    def import_with_temp(self, file_path: str, target: JbContainer) -> None:
+    def import_with_temp(self, file, target: JbContainer) -> None:
         """Import one model file, then author it into the container as a reference."""
-        source = source_path(file_path)
+        source = source_path(file.filepath)
         if Path(source).suffix.lower() in ('.usd', '.usda', '.usdc', '.usdz'):
             path = source
         else:
             with self.temp_source(debug=False) as stage:
-                if not self.import_file(file_path):
-                    self.logger.warning('No objects imported for file: %s', file_path)
+                if not self.import_file(file):
+                    self.logger.warning('No objects imported for file: %s', file.filepath)
                     return
                 root = self.container_root(target)
                 geometry = self._save_geometry(stage, target)

@@ -4,10 +4,10 @@ import hashlib
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from logging import Logger
-from typing import Any, Generator, Generic, List, Optional, TypeVar
+from typing import Any, Generator, Generic, List, Optional, TypeAlias, TypeVar
 
 from .logger import get_logger
-from .models import AssetFile, AssetModel, PropertyValue
+from .models import AssetFile, AssetModel
 
 # DCC-supplied types
 JbSourceT = TypeVar("JbSourceT")
@@ -15,6 +15,9 @@ JbMatrixT = TypeVar("JbMatrixT")
 JbContainerT = TypeVar("JbContainerT")
 JbObjectT = TypeVar("JbObjectT")
 JbMaterialT = TypeVar("JbMaterialT")
+
+# Exported file: its path and the metres in one of its units.
+JbExportResult: TypeAlias = Optional[tuple[str, float]]
 
 
 class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
@@ -38,6 +41,13 @@ class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
     @abstractmethod
     def set_import_with_materials(self, enabled: bool) -> None:
         """Store whether model import also imports materials."""
+
+    def get_convert_space(self) -> bool:
+        """Whether an imported file is converted to the scene units and up axis."""
+        return False
+
+    def set_convert_space(self, enabled: bool) -> None:
+        """Store whether an imported file is converted to the scene units and up axis."""
 
     @abstractmethod
     def load_solo(self) -> list[list[JbContainerT]]:
@@ -222,19 +232,30 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
     # File
     # ------------------------------------------------------------------
 
+    @property
     @abstractmethod
-    def import_file(self, file_path: str) -> bool:
-        """Import a file into the active scene."""
+    def up_axis(self) -> str:
+        """Up axis the scene writes into exported files."""
 
     @abstractmethod
-    def _import_fbx(self, file_path: str) -> bool: ...
+    def import_file(self, file: AssetFile) -> bool:
+        """Import an asset file into the active scene."""
 
     @abstractmethod
-    def export_file(self, ext: str) -> Optional[str]:
-        """Export the active scene to a file and return its path."""
+    def _import_fbx(self, file: AssetFile) -> bool:
+        """Import an FBX file into the scene the import works in."""
 
     @abstractmethod
-    def _export_fbx(self, file_path: str) -> Optional[str]: ...
+    def _import_alembic(self, file: AssetFile) -> bool:
+        """Import an Alembic file into the scene the import works in."""
+
+    @abstractmethod
+    def export_file(self, ext: str) -> JbExportResult:
+        """Export the active scene and return the file path with its metres per unit."""
+
+    @abstractmethod
+    def _export_fbx(self, file_path: str) -> JbExportResult:
+        """Write the scene to an FBX file at the given path."""
 
     # ------------------------------------------------------------------
     # Temp Scene
@@ -251,8 +272,8 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
     # ------------------------------------------------------------------
 
     @abstractmethod
-    def import_with_temp(self, file_path: str, target: JbContainerT) -> None:
-        """Import a file into an isolated scene, then copy to target collection."""
+    def import_with_temp(self, file: AssetFile, target: JbContainerT) -> None:
+        """Import one asset file into an isolated scene, then copy to target collection."""
 
     materials: JbMaterialImporterABC[JbSourceT, JbMaterialT]
 
@@ -281,12 +302,8 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         self,
         src: list[JbObjectT | JbContainerT],
         ext: str,
-    ) -> Optional[str]:
+    ) -> JbExportResult:
         """Copy objects to isolated scene, replace instances, export."""
-
-    def export_properties(self) -> Optional[dict[str, PropertyValue]]:
-        """Properties describing the file this scene exports."""
-        return None
 
     @abstractmethod
     def get_project_filepath(self) -> Optional[str]:

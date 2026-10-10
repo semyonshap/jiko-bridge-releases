@@ -12,6 +12,8 @@ from jiko_bridge_houdini.jb_types import (
     JbObject,
     JbSceneBase,
 )
+from jiko_bridge_houdini.jb_utils import absolute_path
+from jiko_bridge_houdini.utils.jb_nodes import is_lop_network, network_editor_node
 from pxr import Sdf, Usd, UsdGeom
 
 
@@ -69,8 +71,37 @@ class JbSceneObjects(JbSceneBase):
             imageable.MakeInvisible()
 
     def get_selection(self) -> list[JbData]:
-        """Nothing is selected scene-wide: an import takes the active asset of the bridge."""
-        return []
+        viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
+        if not isinstance(viewer, hou.SceneViewer) or not viewer.isViewingSceneGraph():
+            return []
+        roots = {
+            path.strip("/").split("/")[0]
+            for path in viewer.currentSceneGraphSelection()
+            if path
+        }
+        if not roots:
+            return []
+        return [
+            container
+            for container in self._network_containers()
+            if container.GetDefaultPrim() and container.GetDefaultPrim().GetName() in roots
+        ]
+
+    @staticmethod
+    def _network_containers() -> list[JbContainer]:
+        """The cache layers the sublayer nodes of the current LOP network bring in."""
+        network = network_editor_node()
+        if not is_lop_network(network):
+            return []
+        containers: list[JbContainer] = []
+        for node in network.children():
+            if node.type().name() != "sublayer":
+                continue
+            parm = node.parm("filepath1")
+            layer = Sdf.Layer.FindOrOpen(absolute_path(parm.evalAsString())) if parm else None
+            if layer is not None:
+                containers.append(Usd.Stage.Open(layer))
+        return containers
 
     def walk(self, root) -> list[JbData]:
         result = []

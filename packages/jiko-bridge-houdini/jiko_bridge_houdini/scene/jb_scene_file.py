@@ -69,7 +69,7 @@ class JbSceneFile(JbSceneCamera):
         scales: hou.Attrib | None,
     ) -> hou.Matrix4:
         """The object transform one FBX polygon carries on its first point."""
-        point = prim.points()[0]
+        point = prim.points()[0]  # type: ignore[attr-defined]
         rotation = point.attribValue(rotations) if rotations else (0.0, 0.0, 0.0)
         scale = point.attribValue(scales) if scales else (1.0, 1.0, 1.0)
         return hou.hmath.buildTransform(

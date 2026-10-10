@@ -5,5 +5,5 @@
 	"pane":"scene",
 	"label":"Jiko Bridge",
 	"type":"script_submenu",
-	"script":"import hou\nimport jiko_bridge_houdini\n\ndef import_assets(**kwargs):\n    jiko_bridge_houdini.JbCommands(hou.hipFile).import_assets()\n\ndef open_settings(**kwargs):\n    jiko_bridge_houdini.show_settings()\n\nentries = {\n    'n': {\n        'type':'script_action',\n        'label':'Import',\n        'script':import_assets,\n    },\n    's': {\n        'type':'script_action',\n        'label':'Settings',\n        'script':open_settings,\n    },\n}\n\nradialmenu.setRadialMenu(entries)"
+	"script":"from jiko_bridge_houdini import JbUiCommands\n\nJbUiCommands().install()"
 }

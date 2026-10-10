@@ -7,10 +7,9 @@
 
   <tool name="jiko_bridge_import" label="Import" icon="SOP_cloud">
     <script scriptType="python"><![CDATA[
-import hou
-import jiko_bridge_houdini
+from jiko_bridge_houdini import JbUiCommands
 
-jiko_bridge_houdini.JbCommands(hou.hipFile).import_assets()
+JbUiCommands().import_assets()
 ]]></script>
   </tool>
 

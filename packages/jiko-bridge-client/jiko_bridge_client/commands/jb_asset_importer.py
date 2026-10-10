@@ -49,6 +49,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self.scene.messages.clear()
         for asset in self._collect_assets() if assets is None else assets:
             self._import_asset(asset)
+        self.scene.report_messages()
 
     def _import_asset(self, asset: AssetModel) -> None:
         """Import one asset in order: its models, its materials, then their bindings."""

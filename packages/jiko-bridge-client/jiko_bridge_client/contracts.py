@@ -293,9 +293,10 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         """Record one thing this session could not resolve."""
         self.messages.append(text)
 
-    def report(self) -> str:
-        """Everything the last import left unresolved, one line per item."""
-        return "\n".join(self.messages)
+    def report_messages(self) -> None:
+        """Present what the last import left unresolved; the default logs it."""
+        if self.messages:
+            self.logger.warning("\n".join(self.messages))
 
     @abstractmethod
     def export_with_temp(

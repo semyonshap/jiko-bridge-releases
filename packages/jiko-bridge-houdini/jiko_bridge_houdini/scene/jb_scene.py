@@ -7,6 +7,7 @@ from jiko_bridge_houdini.jb_types import JbContainer, JbSource
 from jiko_bridge_houdini.jb_utils import source_path
 from jiko_bridge_houdini.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_houdini.scene.jb_scene_file import JbSceneFile
+from jiko_bridge_houdini.utils.jb_nodes import is_lop_network, network_editor_node, place_asset
 
 
 class JbScene(JbSceneFile):
@@ -25,12 +26,15 @@ class JbScene(JbSceneFile):
         self._temp_layer = None
 
     def finish_asset(self, asset: AssetModel) -> None:
-        """Place the materials of the container, then write the layers of the asset."""
+        """Place the materials of the container, write its layers, sublayer it into the network."""
         container = self._containers.get(asset)
         if container is None:
             return
         self.bind_materials(container)
         self._save_container(container)
+        network = network_editor_node()
+        if is_lop_network(network):
+            place_asset(network, self.settings.get("cache_path"), asset)
 
     @property
     def source(self) -> JbSource:

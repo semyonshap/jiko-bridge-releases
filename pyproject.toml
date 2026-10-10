@@ -54,6 +54,7 @@ ignored-modules = [
     "hutil",
     "loputils",
     "pxr",
+    "radialmenu",
     "bpy",
     "bmesh",
     "mathutils",

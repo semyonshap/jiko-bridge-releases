@@ -1,14 +1,13 @@
-import os
 from typing import Optional
 
 import bpy
+
 from jiko_bridge_client import AssetModel
-
 from ..jb_types import JbContainer
-from .jb_scene_objects import JbSceneObjects
+from .jb_scene_asset import JbSceneAsset
 
 
-class JbSceneContainer(JbSceneObjects):
+class JbSceneContainer(JbSceneAsset):
     """Container and asset management: collections, metadata."""
 
     def get_container(self, asset: AssetModel) -> Optional[JbContainer]:
@@ -23,7 +22,7 @@ class JbSceneContainer(JbSceneObjects):
         root = self._ensure_null("Assets")
 
         container = self._ensure_null(self.container_name(asset), parent=root)
-        self.set_asset_data(container, asset, file)
+        self.write_asset(container, asset, file)
         return container
 
     def _ensure_null(self, name: str, parent=None) -> JbContainer:
@@ -44,68 +43,17 @@ class JbSceneContainer(JbSceneObjects):
 
         return collection
 
-    def apply_solo(self, containers: list[JbContainer]) -> None:
-        """Show only the given containers and frame them in the viewport."""
-        root = bpy.data.collections.get("Assets")
-        if root is None:
-            return
-
-        # Hide root
-        self.set_container_visibility(root, True)
-
-        # Hide every child
-        for child in root.children:
-            self.set_container_visibility(child, False)
-
-        # Show the soloed ones
-        for container in containers:
-            self.set_container_visibility(container, True)
-
-        bpy.ops.view3d.view_all()
-
-    def get_containers_from_objects(self, objects) -> list[JbContainer]:
-        containers: set[JbContainer] = set()
-        for obj in objects:
-            if isinstance(obj, bpy.types.Collection):
-                if self.get_asset_data_from_container(obj):
-                    containers.add(obj)
-
-        return list(containers)
-
-    def get_containers_from_instances(self, objects) -> list[JbContainer]:
-        containers: set[JbContainer] = set()
-        for obj in objects:
-            if not isinstance(obj, bpy.types.Object):
-                continue
-            if obj.instance_type != 'COLLECTION':
-                continue
-            collection = obj.instance_collection
-            if collection is None:
-                continue
-            if self.get_asset_data_from_container(collection):
-                containers.add(collection)
-
-        return list(containers)
-
-    def set_asset_data(self, container, asset, file=None) -> None:
-        container["jb_pack_name"] = asset.pack_name or ""
-        container["jb_asset_name"] = asset.asset_name or ""
-        container["jb_asset_type"] = file.asset_type or "" if file else ""
-        container["jb_vault_name"] = asset.vault_name or ""
-        container["jb_file_name"] = os.path.basename(file.filepath or "") if file else ""
-
-    def get_asset_data_from_container(self, container) -> Optional[AssetModel]:
-        return AssetModel.from_container_fields(
-            container.get("jb_pack_name", None),
-            container.get("jb_asset_name", None),
-            container.get("jb_asset_type", None),
-            container.get("jb_vault_name", None),
-        )
-
-    def copy_asset_data(self, src, dst) -> None:
-        for key in ("jb_pack_name", "jb_asset_name", "jb_asset_type", "jb_vault_name"):
-            if key in src:
-                dst[key] = src[key]
+    def get_container_from_data(self, data) -> Optional[JbContainer]:
+        if isinstance(data, bpy.types.Collection):
+            return data if self.is_container(data) else None
+        if not isinstance(data, bpy.types.Object):
+            return None
+        if self.is_instance(data) and self.is_container(data.instance_collection):
+            return data.instance_collection
+        for collection in data.users_collection:
+            if self.is_container(collection):
+                return collection
+        return None
 
     def clear_container(self, container) -> None:
         for obj in list(container.objects):

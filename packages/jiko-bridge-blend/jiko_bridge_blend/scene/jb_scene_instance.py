@@ -76,7 +76,7 @@ class JbSceneInstance(JbSceneContainer):
         result = []
         for obj in objects:
             if obj.instance_type == "COLLECTION" and obj.instance_collection:
-                asset_model = self.get_asset_data_from_container(obj.instance_collection)
+                asset_model = self.read_asset(obj.instance_collection)
                 if asset_model:
                     placeholder = self.create_placeholder(
                         asset_model, obj.matrix_world.copy(), source

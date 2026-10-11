@@ -27,15 +27,6 @@ class JbSettings(JbSettingsBase):
     def _save_container(self, bc: c4d.BaseContainer) -> None:
         self._doc.GetDataInstance().SetContainer(self._SETTINGS_ID, bc)
 
-    def _entry_to_bc(self, objects: list) -> c4d.BaseContainer:
-        bc = c4d.BaseContainer()
-        for i, obj in enumerate(objects):
-            bc.SetLink(i, obj)
-        return bc
-
-    def _bc_to_entry(self, bc: c4d.BaseContainer) -> list:
-        return [obj for _, obj in bc if isinstance(obj, c4d.BaseObject) and obj.IsAlive()]
-
     def get_export_format(self) -> str:
         """Return the export format stored in the document."""
         bc = self._get_container()
@@ -68,19 +59,22 @@ class JbSettings(JbSettingsBase):
         bc.SetBool(self._SETTING_CONVERT_SPACE, enabled)
         self._save_container(bc)
 
-    def load_solo(self) -> list[list]:
+    def load_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""
         root_bc = self._doc.GetDataInstance().GetContainer(self._SOLO_ID)
-        return [
-            self._bc_to_entry(root_bc.GetContainer(i))
-            for i in range(self._MAX_SOLO_SLOTS)
-            if root_bc.FindIndex(i) != -1
-        ]
+        entries: list[list[str]] = []
+        for i in range(self._MAX_SOLO_SLOTS):
+            if root_bc.FindIndex(i) == -1:
+                continue
+            keys = self.decode_solo(root_bc.GetString(i, ""))
+            if keys:
+                entries.append(keys)
+        return entries
 
-    def save_solo(self, entries: list[list]) -> None:
+    def save_solo(self, entries: list[list[str]]) -> None:
         """Replace the stored solo selections with the given entries, newest first."""
         root_bc = c4d.BaseContainer()
         for i, entry in enumerate(entries):
-            root_bc.SetContainer(i, self._entry_to_bc(entry))
+            root_bc.SetString(i, self.encode_solo(entry))
 
         self._doc.GetDataInstance().SetContainer(self._SOLO_ID, root_bc)

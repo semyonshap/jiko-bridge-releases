@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from logging import Logger
-from typing import Any, Generator, Generic, List, Optional, TypeAlias, TypeVar
+from typing import Any, Generator, Generic, List, Optional, TypeAlias, TypeVar, cast
 
 from .logger import get_logger
 from .models import AssetFile, AssetModel
@@ -20,11 +21,11 @@ JbMaterialT = TypeVar("JbMaterialT")
 JbExportResult: TypeAlias = Optional[tuple[str, float]]
 
 
-class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
+class JbSettingsABC(ABC, Generic[JbSourceT]):
     """Abstract base class for per-scene settings storage.
 
     Besides the general plugin settings it stores the solo history as opaque
-    container lists: the storage is DCC-specific, the semantics are not.
+    key lists: the storage is DCC-specific, the semantics are not.
     """
 
     @abstractmethod
@@ -50,12 +51,28 @@ class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
         """Store whether an imported file is converted to the scene units and up axis."""
 
     @abstractmethod
-    def load_solo(self) -> list[list[JbContainerT]]:
+    def load_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""
 
     @abstractmethod
-    def save_solo(self, entries: list[list[JbContainerT]]) -> None:
+    def save_solo(self, entries: list[list[str]]) -> None:
         """Replace the stored solo selections with the given entries, newest first."""
+
+    @staticmethod
+    def encode_solo(keys: list[str]) -> str:
+        """Encode one solo selection as a single storable string."""
+        return json.dumps([str(key) for key in keys])
+
+    @staticmethod
+    def decode_solo(state: str) -> list[str]:
+        """Decode one stored solo selection, empty when it is missing or malformed."""
+        try:
+            keys = json.loads(state or "")
+        except (TypeError, ValueError):
+            return []
+        if not isinstance(keys, list):
+            return []
+        return [str(key) for key in keys if key]
 
 
 class JbSceneABC(  # pylint: disable=too-many-public-methods
@@ -93,6 +110,10 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         """Call *fn* for every object in the root hierarchy (pre-order)."""
 
     @abstractmethod
+    def get_container_roots(self) -> list[JbContainerT]:
+        """Return the containers the scene holds at its root, each of them once."""
+
+    @abstractmethod
     def get_materials_from_objects(self, objects: list[JbObjectT]) -> list[JbMaterialT]:
         """Return materials used by the given objects."""
 
@@ -101,12 +122,39 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         """Return the currently selected objects or materials."""
 
     @abstractmethod
+    def is_container(self, obj: JbContainerT | JbObjectT) -> bool:
+        """Whether the given data is one of the scene's asset containers."""
+
+    @abstractmethod
+    def is_material(self, obj: JbObjectT | JbMaterialT) -> bool:
+        """Whether the given data is a material of the scene."""
+
+    @abstractmethod
+    def is_instance(self, obj: JbObjectT) -> bool:
+        """Whether the object instances another asset instead of holding its own data."""
+
+    @abstractmethod
     def remove_object(self, obj: JbObjectT) -> None:
         """Remove the given object from the scene."""
 
     @abstractmethod
+    def rename_object(self, obj: JbObjectT | JbMaterialT, name: str) -> None:
+        """Rename the given object in the scene."""
+
+    @abstractmethod
+    def get_parent(
+        self, obj: JbObjectT | JbContainerT | JbMaterialT
+    ) -> Optional[JbObjectT | JbContainerT]:
+        """Return the parent of the given object, or None when it is a root."""
+
     def get_depth(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> int:
         """Return the depth of the given object in the hierarchy."""
+        depth = 0
+        parent = self.get_parent(obj)
+        while parent is not None:
+            depth += 1
+            parent = self.get_parent(parent)
+        return depth
 
     def set_container_visibility(self, container: JbContainerT, visible: bool | None) -> None:
         """Show, hide or release one container; None lets it inherit from its parent.
@@ -114,10 +162,10 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         The default leaves the scene as it is.
         """
 
-    def apply_solo(self, containers: list[JbContainerT]) -> None:
-        """Show the given containers and hide every other one of the scene.
+    def frame_geometry(self) -> None:
+        """Move the view onto the geometry the scene currently shows.
 
-        The default leaves the scene as it is.
+        The default leaves the view as it is.
         """
 
     # ------------------------------------------------------------------
@@ -150,34 +198,51 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         """Create the container of the given asset and store its asset data."""
 
     @abstractmethod
-    def set_asset_data(
+    def asset_of(self, data: JbObjectT | JbContainerT | JbMaterialT) -> Optional[AssetModel]:
+        """Return the asset stored on the given scene data itself, without resolving it."""
+
+    @abstractmethod
+    def read_asset(
+        self, data: JbObjectT | JbContainerT | JbMaterialT
+    ) -> Optional[AssetModel]:
+        """Return the asset the given scene data stands for, resolved up to its container."""
+
+    @abstractmethod
+    def write_asset(
         self, container: JbContainerT, asset: AssetModel, file: Optional[AssetFile] = None
     ) -> None:
-        """Store asset info in the container's custom properties."""
+        """Store the asset in the container's custom properties."""
+
+    def copy_asset(self, src: JbContainerT, dst: JbContainerT | JbObjectT) -> None:
+        """Copy the asset of one container onto another object."""
+        asset = self.read_asset(src)
+        if asset is not None:
+            self.write_asset(cast(JbContainerT, dst), asset)
 
     @abstractmethod
-    def get_asset_data_from_container(self, container: JbContainerT) -> Optional[AssetModel]:
-        """Parse asset info from a container's custom properties."""
+    def get_container_from_data(
+        self, data: JbContainerT | JbObjectT
+    ) -> Optional[JbContainerT]:
+        """Return the container the given scene data stands for, itself when it already is one.
 
-    @abstractmethod
-    def copy_asset_data(self, src: JbContainerT, dst: JbContainerT | JbObjectT) -> None:
-        """Copy custom properties from src to dst."""
+        Data that instances another asset stands for the asset it references.
+        """
 
-    @abstractmethod
     def get_containers_from_objects(self, objects: list[JbObjectT]) -> list[JbContainerT]:
-        """Return asset containers found among the given objects (via instance Empties)."""
-
-    @abstractmethod
-    def get_containers_from_instances(self, objects: list[JbObjectT]) -> list[JbContainerT]:
-        """Return asset containers found among the given instances."""
+        """Return the containers the given objects stand for, each of them once."""
+        found: dict[str, JbContainerT] = {}
+        for obj in objects:
+            container = self.get_container_from_data(obj)
+            if container is not None:
+                found.setdefault(self.container_key(container), container)
+        return list(found.values())
 
     @abstractmethod
     def move_objects_to_container(self, objects: list[JbObjectT], container: JbContainerT) -> None:
         """Move objects into target collection."""
 
-    @abstractmethod
     def cleanup_container(self, container: JbContainerT) -> None:
-        """Remove empty objects that have no children and no data."""
+        """Remove the empty objects a container keeps after resolving its placeholders."""
 
     @abstractmethod
     def clear_container(self, container: JbContainerT) -> None:
@@ -320,10 +385,6 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
     @abstractmethod
     def get_material_name(self, material: JbMaterialT) -> str | None:
         """Get the name of a material."""
-
-    @abstractmethod
-    def set_material_name(self, material: JbMaterialT, name: str):
-        """Set the name of a material."""
 
     @abstractmethod
     def import_material(self, asset: AssetModel, file: AssetFile) -> Optional[JbMaterialT]:

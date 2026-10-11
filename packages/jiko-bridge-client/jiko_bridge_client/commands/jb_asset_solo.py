@@ -2,7 +2,7 @@
 
 from abc import ABC
 from logging import Logger
-from typing import Generic, List, cast
+from typing import Generic
 
 from ..contracts import (
     JbContainerT,
@@ -19,13 +19,12 @@ from ..logger import get_logger
 class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
     """Base class for the solo command holding the shared solo workflow.
 
-    The workflow picks the containers to isolate, keeps the history on the
-    settings, and leaves the DCC-specific visibility work to the scene, which
-    owns ``apply_solo``.
+    The workflow reads the assets of the selection, keeps the history on the
+    settings, and drives the scene's low-level container visibility itself.
     """
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
-    settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
+    settings_class: type[JbSettingsABC[JbSourceT]]
 
     history_size = 5
 
@@ -40,31 +39,34 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
 
     def solo(self) -> None:
         """Isolate the selection, or the previous selection when it is empty."""
-        containers = self._solo_selection()
-        if containers:
-            self.scene.apply_solo(containers)
+        keys = self._solo_selection()
+        if not keys:
+            return
+        wanted = set(keys)
+        for container in self.scene.get_container_roots():
+            asset = self.scene.read_asset(container)
+            self.scene.set_container_visibility(
+                container, asset is not None and asset.scene_key in wanted
+            )
+        self.scene.frame_geometry()
 
-    def _solo_selection(self) -> list[JbContainerT]:
-        objects = cast(List[JbObjectT], self.scene.get_selection())
-        combine = self.scene.get_containers_from_instances(
-            objects
-        ) + self.scene.get_containers_from_objects(objects)
+    def _solo_selection(self) -> list[str]:
+        assets = (self.scene.read_asset(item) for item in self.scene.get_selection())
+        keys = [asset.scene_key for asset in assets if asset is not None]
         settings = self.settings_class(self.source)
-        if combine:
-            self._remember(settings, combine)
-            return combine
+        if keys:
+            self._remember(settings, keys)
+            return keys
         return self._forget(settings)
 
-    def _remember(
-        self, settings: JbSettingsABC[JbSourceT, JbContainerT], containers: list[JbContainerT]
-    ) -> None:
+    def _remember(self, settings: JbSettingsABC[JbSourceT], keys: list[str]) -> None:
         """Push a selection onto the history, ignoring a repeat of the newest entry."""
         entries = settings.load_solo()
-        if entries and set(entries[0]) == set(containers):
+        if entries and set(entries[0]) == set(keys):
             return
-        settings.save_solo([containers, *entries][: self.history_size])
+        settings.save_solo([keys, *entries][: self.history_size])
 
-    def _forget(self, settings: JbSettingsABC[JbSourceT, JbContainerT]) -> list[JbContainerT]:
+    def _forget(self, settings: JbSettingsABC[JbSourceT]) -> list[str]:
         """Drop the newest entry and return the one before it."""
         entries = settings.load_solo()
         if len(entries) < 2:

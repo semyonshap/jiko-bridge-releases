@@ -1,15 +1,15 @@
 """Viewport radial menu of the plugin."""
 
 import hou
-import jiko_bridge_houdini
 import radialmenu
+from jiko_bridge_houdini.jb_commands import JbCommands
+from jiko_bridge_houdini.jb_settings import JbSettings
+from jiko_bridge_houdini.ui.jb_ui_settings import JbUiSettings
+from jiko_bridge_houdini.utils.jb_nodes import get_sublayer_node
 
 
 class JbUiCommands:
     """Builds and installs the viewport radial menu of Jiko Bridge."""
-
-    def __init__(self) -> None:
-        self.commands = jiko_bridge_houdini.JbCommands(hou.hipFile)
 
     def install(self) -> None:
         """Hand the entries of the plugin to Houdini's radial menu."""
@@ -21,22 +21,36 @@ class JbUiCommands:
             "n": {
                 "type": "script_action",
                 "label": "Import",
+                "icon": "COMMON_file",
                 "script": self.import_assets,
+            },
+            "e": {
+                "type": "script_action",
+                "label": "Solo",
+                "icon": "BUTTONS_layer_solo",
+                "script": self.solo,
             },
             "s": {
                 "type": "script_action",
                 "label": "Settings",
+                "icon": "BUTTONS_gear",
                 "script": self.open_settings,
             },
         }
 
     def import_assets(self, **_kwargs) -> None:
         """Import the assets of the selection, or the active asset of the bridge."""
-        importer = self.commands.asset_import
+        importer = JbCommands(get_sublayer_node()).asset_import
         if not hou.ui.displayConfirmation(importer.import_message()):
             return
-        self.commands.import_assets()
+        importer.import_assets()
+
+    def solo(self, **_kwargs) -> None:
+        """Isolate the assets of the selection, or release the ones already isolated."""
+        JbCommands(get_sublayer_node()).solo()
 
     def open_settings(self, **_kwargs) -> None:
         """Show the settings dialog of the plugin."""
-        jiko_bridge_houdini.show_settings()
+        if not hou.isUIAvailable():
+            return
+        JbUiSettings(JbSettings()).exec_()

@@ -1,13 +1,12 @@
-import os
 from typing import Optional
 
 import c4d
 from jiko_bridge_c4d.jb_types import JbContainer
-from jiko_bridge_c4d.scene.jb_scene_objects import JbSceneObjects
+from jiko_bridge_c4d.scene.jb_scene_asset import JbSceneAsset
 from jiko_bridge_client import AssetModel
 
 
-class JbSceneContainer(JbSceneObjects):
+class JbSceneContainer(JbSceneAsset):
     """Container and asset management: null objects, user data, collections."""
 
     def get_container(self, asset: AssetModel) -> Optional[JbContainer]:
@@ -24,7 +23,7 @@ class JbSceneContainer(JbSceneObjects):
 
         container = self._ensure_collection(self.container_name(asset), parent=root)
         self._set_protection_tag(container)
-        self.set_asset_data(container, asset, file)
+        self.write_asset(container, asset, file)
         return container
 
     def _ensure_collection(self, name: str, parent=None) -> JbContainer:
@@ -45,68 +44,21 @@ class JbSceneContainer(JbSceneObjects):
 
         return obj
 
-    def set_asset_data(self, container, asset, file=None) -> None:
-        self._set_user_data(container, "vaultName", asset.vault_name)
-        self._set_user_data(container, "packName", asset.pack_name)
-        self._set_user_data(container, "assetName", asset.asset_name)
-        if file:
-            self._set_user_data(container, "assetType", file.asset_type)
-            self._set_user_data(container, "fileName", os.path.basename(file.filepath or ""))
-
-    def get_asset_data_from_container(self, container) -> Optional[AssetModel]:
-        fields: dict = {}
-
-        for key, bc in container.GetUserDataContainer() or []:
-            name = bc[c4d.DESC_NAME]
-            fields[name] = (container[key] or None) if name == "assetType" else container[key]
-
-        return AssetModel.from_container_fields(
-            fields.get("packName"),
-            fields.get("assetName"),
-            fields.get("assetType"),
-            fields.get("vaultName"),
-        )
-
-    def copy_asset_data(self, src, dst) -> None:
-        for key, bc in src.GetUserDataContainer():
-            name = bc[c4d.DESC_NAME]
-            value = src[key]
-            self._set_user_data(dst, name, value)
-
-    def apply_solo(self, containers: list[JbContainer]) -> None:
-        """Show only the given containers and frame them in the viewport."""
-        root = self.source.SearchObject("Assets")
-        if root is None:
-            return
-
-        self.set_container_visibility(root, False)
-
-        for child in root.GetChildren():
-            self.set_container_visibility(child, None)
-
-        for container in containers:
-            self.set_container_visibility(container, True)
-
-        c4d.CallCommand(12288)
-
-    def get_containers_from_objects(self, objects) -> list[JbContainer]:
-        return [
-            obj
-            for obj in objects
-            if obj.CheckType(c4d.Onull) and self.get_asset_data_from_container(obj) is not None
-        ]
-
-    def get_containers_from_instances(self, objects) -> list[JbContainer]:
-        containers = []
-        for obj in objects:
-            if not obj.CheckType(c4d.Oinstance):
-                continue
-            linked = obj[c4d.INSTANCEOBJECT_LINK]
-            if linked is None or not linked.IsAlive():
-                continue
-            if self.get_asset_data_from_container(linked) is not None:
-                containers.append(linked)
-        return containers
+    def get_container_from_data(self, data) -> Optional[JbContainer]:
+        if self.is_container(data):
+            return data
+        if not isinstance(data, c4d.BaseObject):
+            return None
+        if self.is_instance(data):
+            linked = data[c4d.INSTANCEOBJECT_LINK]
+            if linked is not None and linked.IsAlive() and self.is_container(linked):
+                return linked
+        parent = data.GetUp()
+        while parent is not None:
+            if self.is_container(parent):
+                return parent
+            parent = parent.GetUp()
+        return None
 
     def cleanup_container(self, container) -> None:
         count = 0

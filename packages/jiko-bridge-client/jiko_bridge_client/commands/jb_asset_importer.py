@@ -22,7 +22,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
     """Base class for asset importers holding the shared import workflow."""
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
-    settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
+    settings_class: type[JbSettingsABC[JbSourceT]]
 
     def __init__(self, source: JbSourceT):
         self.source = source
@@ -97,7 +97,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                     continue
                 assets.append(asset)
                 if not AssetModel.from_string(name):
-                    self.materials.set_material_name(material, asset.scene_key)
+                    self.scene.rename_object(material, asset.scene_key)
         elif objects is not None:
             return assets
         elif containers:
@@ -113,7 +113,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def _asset_from_container(self, container: JbContainerT) -> AssetModel | None:
         """Re-read the asset of a container that is about to be imported into."""
-        asset_model = self.scene.get_asset_data_from_container(container)
+        asset_model = self.scene.read_asset(container)
         if not asset_model:
             return None
         asset_model.active_type = None

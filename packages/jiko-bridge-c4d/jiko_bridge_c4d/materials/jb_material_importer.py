@@ -44,11 +44,6 @@ class JbMaterialImporter(JbMaterialImporterBase):
         """Return the material name, or None without a material."""
         return material.GetName() if material else None
 
-    def set_material_name(self, material: c4d.BaseMaterial, name: str):
-        """Rename the material in place."""
-        if material:
-            material.SetName(name)
-
     def _get_material_renderer(self):
         render_id = self.source.GetActiveRenderData()[c4d.RDATA_RENDERENGINE]
         if render_id == REDSHIFT_ID:

@@ -2,7 +2,7 @@ import re
 from typing import Optional
 
 import c4d
-from jiko_bridge_c4d.jb_types import JbData, JbMaterial, JbObject, JbSceneBase
+from jiko_bridge_c4d.jb_types import JbContainer, JbData, JbMaterial, JbObject, JbSceneBase
 
 
 class JbSceneObjects(JbSceneBase):
@@ -18,6 +18,21 @@ class JbSceneObjects(JbSceneBase):
             result.extend(objects)
 
         return result
+
+    def frame_geometry(self) -> None:
+        """Move the view onto the geometry the scene currently shows."""
+        c4d.CallCommand(12288)
+
+    def is_container(self, obj) -> bool:
+        if not isinstance(obj, c4d.BaseObject):
+            return False
+        return self.asset_of(obj) is not None
+
+    def is_material(self, obj) -> bool:
+        return isinstance(obj, c4d.BaseMaterial)
+
+    def is_instance(self, obj) -> bool:
+        return isinstance(obj, c4d.BaseObject) and obj.CheckType(c4d.Oinstance)
 
     def walk(self, root) -> list[JbData]:
         if not root:
@@ -65,8 +80,16 @@ class JbSceneObjects(JbSceneBase):
     def get_children(self, obj) -> list[JbObject]:
         return obj.GetChildren() or []
 
+    def get_container_roots(self) -> list[JbContainer]:
+        """The containers the source document holds under its Assets root."""
+        root = self.source.SearchObject("Assets")
+        return root.GetChildren() if root is not None else []
+
     def remove_object(self, obj) -> None:
         obj.Remove()
+
+    def rename_object(self, obj, name: str) -> None:
+        obj.SetName(name)
 
     def move_objects_to_container(self, objects, container) -> None:
         """Unified API: re-parents objects under asset null."""
@@ -74,13 +97,9 @@ class JbSceneObjects(JbSceneBase):
             obj.Remove()
             obj.InsertUnder(container)
 
-    def get_depth(self, obj) -> int:
-        depth = 0
-        current = obj
-        while current.GetUp():
-            depth += 1
-            current = current.GetUp()
-        return depth
+    def get_parent(self, obj) -> Optional[c4d.BaseObject]:
+        """The parent object of a scene object, or None when it sits at the root."""
+        return obj.GetUp()
 
     def _set_protection_tag(self, obj: c4d.BaseObject) -> None:
         if obj is None:

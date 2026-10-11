@@ -27,7 +27,7 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
     """
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
-    settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
+    settings_class: type[JbSettingsABC[JbSourceT]]
 
     def __init__(self, source: JbSourceT):
         self.source = source
@@ -71,7 +71,7 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         )
 
     def _update_asset(self, container: JbContainerT) -> None:
-        asset_model = self.scene.get_asset_data_from_container(container)
+        asset_model = self.scene.read_asset(container)
         if not asset_model:
             self.logger.error("Invalid asset information")
             return

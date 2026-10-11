@@ -15,7 +15,7 @@ from pxr import Usd
 
 JbObject: TypeAlias = Usd.Prim
 JbContainer: TypeAlias = Usd.Stage
-JbSource: TypeAlias = type[hou.hipFile]
+JbSource: TypeAlias = hou.Node
 JbMatrix: TypeAlias = hou.Matrix4
 JbMaterial: TypeAlias = Usd.Prim
 
@@ -31,4 +31,4 @@ JbAssetExporterBase: TypeAlias = JbAssetExporterABC[
 ]
 JbAssetSoloBase: TypeAlias = JbAssetSoloABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
 JbMaterialImporterBase: TypeAlias = JbMaterialImporterABC[JbSource, JbMaterial]
-JbSettingsBase: TypeAlias = JbSettingsABC[JbSource, JbContainer]
+JbSettingsBase: TypeAlias = JbSettingsABC[JbSource]

@@ -118,33 +118,25 @@ class JbSceneTemp(JbSceneInstance):
             self.create_sockets(target)
 
     def create_sockets(self, root: Usd.Prim) -> None:
-        """Author one placeholder per material the geometry of a container asks for."""
+        """Bind the geometry of a container to one placeholder material per name it asks for."""
+        stage = root.GetStage()
+        scope = f"{self.container_root(stage)}/materials"
+        UsdGeom.Scope.Define(stage, scope)
         for mesh in Usd.PrimRange(root):
             if not mesh.IsA("Mesh") or mesh.IsInstanceProxy():
                 continue
-            for name, targets in self._socket_targets(mesh).items():
-                socket = self._socket(mesh.GetStage(), name)
-                relationship = socket.GetRelationship(
-                    "jikoBindingTargets"
-                ) or socket.CreateRelationship("jikoBindingTargets", custom=True)
-                paths = list(relationship.GetTargets())
-                for target in targets:
-                    if target.GetPath() not in paths:
-                        paths.append(target.GetPath())
-                relationship.SetTargets(paths)
-
-    def _socket(self, container: JbContainer, name: str) -> Usd.Prim:
-        """The placeholder of one material under the materials scope of a container."""
-        root = self.container_root(container)
-        UsdGeom.Scope.Define(container, f"{root}/materials")
-        return container.DefinePrim(f"{root}/materials/{Tf.MakeValidIdentifier(name)}")
-
-    def _socket_targets(self, mesh: Usd.Prim) -> dict[str, list[Usd.Prim]]:
-        """The prims every material named by one mesh binds to."""
-        subsets = self._subsets(mesh)
-        if not subsets:
-            bound, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
-            return {bound.GetPrim().GetName(): [mesh]} if bound else {}
-        if len(subsets) == 1:
-            return {subsets[0].GetName(): [mesh]}
-        return {subset.GetName(): [subset] for subset in subsets}
+            subsets = self._subsets(mesh)
+            targets: dict[str, list[Usd.Prim]] = {}
+            if not subsets:
+                bound, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
+                if bound:
+                    targets = {bound.GetPrim().GetName(): [mesh]}
+            elif len(subsets) == 1:
+                targets = {subsets[0].GetName(): [mesh]}
+            else:
+                targets = {subset.GetName(): [subset] for subset in subsets}
+            for name, bound_prims in targets.items():
+                path = f"{scope}/{Tf.MakeValidIdentifier(name)}"
+                material = UsdShade.Material.Define(stage, path)
+                for target in bound_prims:
+                    UsdShade.MaterialBindingAPI.Apply(target).Bind(material)

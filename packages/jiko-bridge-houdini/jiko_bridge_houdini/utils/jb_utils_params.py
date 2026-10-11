@@ -46,11 +46,27 @@ def _asset_data(asset: AssetModel) -> dict[str, Any]:
     }
 
 
-def asset_cache_file(cache_path: str, asset: AssetModel) -> Optional[str]:
-    """Cache layer path of an asset, derived from the asset and the cache root."""
+CACHE_VARIABLE = "JIKO_BRIDGE_CACHE"
+
+
+def cache_root(cache_path: str) -> str:
+    """Cache root for authored paths: the plugin variable when it points at the same directory."""
+    variable = hou.getenv(CACHE_VARIABLE)
+    if not variable:
+        return cache_path
+    reference = f"${CACHE_VARIABLE}"
+
+    authored = reference if absolute_path(reference) == absolute_path(variable) else variable
+    if absolute_path(authored) == absolute_path(cache_path):
+        return authored
+    return cache_path
+
+
+def asset_cache_file(cache_path: str, asset: AssetModel, expand: bool = True) -> Optional[str]:
+    """Cache layer path of an asset; `expand` turns Houdini variables into real paths."""
     if not (asset.pack_name and asset.asset_name):
         return None
-    base = absolute_path(cache_path)
+    base = absolute_path(cache_path) if expand else cache_path
     if not base:
         return None
     name = asset.scene_key

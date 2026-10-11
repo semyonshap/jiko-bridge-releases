@@ -11,15 +11,11 @@ from jiko_bridge_houdini.scene.jb_scene import JbScene
 
 
 class JbAssetImporter(JbAssetImporterBase):
-    """Handles importing assets from Jiko Bridge into the node."""
-
     scene_class = JbScene
     settings_class = JbSettings
 
 
 class JbAssetExporter(JbAssetExporterBase):
-    """Placeholder until this feature is implemented for Houdini."""
-
     scene_class = JbScene
     settings_class = JbSettings
 
@@ -45,13 +41,8 @@ class JbAssetExporter(JbAssetExporterBase):
 
 
 class JbAssetSolo(JbAssetSoloBase):
-    """Placeholder until this feature is implemented for Houdini."""
-
     scene_class = JbScene
     settings_class = JbSettings
-
-    def solo(self) -> None:
-        self.logger.warning("Houdini solo mode is not implemented.")
 
 
 class JbCommands:
@@ -73,5 +64,5 @@ class JbCommands:
         self.asset_export.export_asset()
 
     def solo(self) -> None:
-        """Invoke the solo placeholder."""
+        """Isolate the assets of the selection."""
         self.asset_solo.solo()

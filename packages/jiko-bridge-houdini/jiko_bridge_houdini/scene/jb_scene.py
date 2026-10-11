@@ -1,13 +1,24 @@
+import os
 from pathlib import Path
 
 import hou
 from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import JbContainer, JbSource
-from jiko_bridge_houdini.jb_utils import source_path
+from jiko_bridge_houdini.jb_utils import absolute_path, source_path
 from jiko_bridge_houdini.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_houdini.scene.jb_scene_file import JbSceneFile
-from jiko_bridge_houdini.utils.jb_nodes import is_lop_network, network_editor_node, place_asset
+from jiko_bridge_houdini.utils.jb_utils_params import asset_cache_file, cache_root
+
+
+def _layer_key(path: str) -> str:
+    """The cache path a layer file points at, comparable between nodes."""
+    return os.path.normcase(absolute_path(path or ""))
+
+
+def _listed_key(layer: dict) -> str:
+    """The cache path one file entry of a sublayer node points at."""
+    return _layer_key(str(layer.get("filepath#") or ""))
 
 
 class JbScene(JbSceneFile):
@@ -26,19 +37,32 @@ class JbScene(JbSceneFile):
         self._temp_layer = None
 
     def finish_asset(self, asset: AssetModel) -> None:
-        """Place the materials of the container, write its layers, sublayer it into the network."""
+        """Place the materials of the container, write its layers, sublayer it into the scene."""
         container = self._containers.get(asset)
         if container is None:
             return
         self.bind_materials(container)
         self._save_container(container)
-        network = network_editor_node()
-        if is_lop_network(network):
-            place_asset(network, self.settings.get("cache_path"), asset)
+        self._import_node(asset)
+
+    def _import_node(self, asset: AssetModel) -> None:
+        """Add the cached layer of one asset to the sublayer node of the scene."""
+        cache_path = self.settings.get("cache_path")
+        filepath = asset_cache_file(cache_path, asset)
+        if not filepath or not os.path.isfile(filepath):
+            self.logger.warning("Asset cache file is missing: %s", filepath or asset.scene_key)
+            return
+        count = self.source.parm("num_files")
+        if count is None:
+            return
+        authored = asset_cache_file(cache_root(cache_path), asset, expand=False) or filepath
+        layers = count.multiParmInstancesAsData()
+        if _layer_key(filepath) not in {_listed_key(layer) for layer in layers}:
+            count.setMultiParmInstancesFromData([*layers, {"filepath#": authored}])
 
     @property
     def source(self) -> JbSource:
-        """The hip file the plugin works in."""
+        """The sublayer node the plugin works in, its own local scene."""
         return self._source
 
     def import_with_temp(self, file, target: JbContainer) -> None:

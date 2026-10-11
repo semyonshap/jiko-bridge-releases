@@ -30,11 +30,6 @@ class JbMaterialImporter(JbMaterialImporterBase):
             return None
         return material.GetName()
 
-    def set_material_name(self, material: JbMaterial, name: str) -> None:
-        """Name the material placeholder after the asset it resolved to."""
-        if material:
-            self.scene.rename_prim(material, Tf.MakeValidIdentifier(name))
-
     def import_material(self, asset: AssetModel, file: AssetFile) -> JbMaterial | None:
         """Add one texture channel and save it in mtl.usd next to the asset layer."""
         if not file.asset_type or not file.filepath:

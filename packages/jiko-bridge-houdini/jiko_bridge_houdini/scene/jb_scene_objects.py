@@ -12,9 +12,7 @@ from jiko_bridge_houdini.jb_types import (
     JbObject,
     JbSceneBase,
 )
-from jiko_bridge_houdini.jb_utils import absolute_path
-from jiko_bridge_houdini.utils.jb_nodes import is_lop_network, network_editor_node
-from pxr import Sdf, Usd, UsdGeom
+from pxr import Sdf, Tf, Usd, UsdGeom
 
 
 class JbSceneObjects(JbSceneBase):
@@ -60,48 +58,43 @@ class JbSceneObjects(JbSceneBase):
         prim.GetReferences().AddReference(reference.replace("\\", "/"), source_path)
 
     def set_container_visibility(self, container: JbContainer, visible: bool | None) -> None:
-        """Show, hide or release one container in its own layer."""
-        imageable = UsdGeom.Imageable(container.OverridePrim(self.container_root(container)))
-        attribute = imageable.GetVisibilityAttr()
-        if visible is None:
-            attribute.Clear()
-        elif visible:
-            imageable.MakeVisible()
-        else:
-            imageable.MakeInvisible()
+        """Show, hide or release one container in the viewport, without writing its layer."""
+        node = self.source
+        network = node.parent()
+        if not isinstance(network, hou.LopNetwork):
+            return
+        root = self.container_root(container)
+        with network.viewportOverrides(node) as overrides:
+            if visible is None:
+                overrides.clear(from_prim=root)
+            else:
+                overrides.setVisible(node.selectionRule(pattern=root), visible)
 
     def get_selection(self) -> list[JbData]:
         viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
         if not isinstance(viewer, hou.SceneViewer) or not viewer.isViewingSceneGraph():
             return []
-        roots = {
-            path.strip("/").split("/")[0]
-            for path in viewer.currentSceneGraphSelection()
-            if path
-        }
-        if not roots:
-            return []
+        stage = viewer.stage()
         return [
-            container
-            for container in self._network_containers()
-            if container.GetDefaultPrim() and container.GetDefaultPrim().GetName() in roots
+            prim
+            for path in viewer.currentSceneGraphSelection()
+            if path and (prim := stage.GetPrimAtPath(path)) and prim.IsValid()
         ]
 
-    @staticmethod
-    def _network_containers() -> list[JbContainer]:
-        """The cache layers the sublayer nodes of the current LOP network bring in."""
-        network = network_editor_node()
-        if not is_lop_network(network):
-            return []
-        containers: list[JbContainer] = []
-        for node in network.children():
-            if node.type().name() != "sublayer":
-                continue
-            parm = node.parm("filepath1")
-            layer = Sdf.Layer.FindOrOpen(absolute_path(parm.evalAsString())) if parm else None
-            if layer is not None:
-                containers.append(Usd.Stage.Open(layer))
-        return containers
+    def frame_geometry(self) -> None:
+        """Move the view onto the geometry the scene currently shows."""
+        viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
+        if isinstance(viewer, hou.SceneViewer):
+            viewer.curViewport().frameAll()
+
+    def is_container(self, obj) -> bool:
+        return self.asset_of(obj) is not None
+
+    def is_material(self, obj) -> bool:
+        return isinstance(obj, JbObject) and bool(obj) and obj.IsA("Material")
+
+    def is_instance(self, obj) -> bool:
+        return isinstance(obj, JbObject) and bool(obj) and obj.IsInstance()
 
     def walk(self, root) -> list[JbData]:
         result = []
@@ -121,13 +114,25 @@ class JbSceneObjects(JbSceneBase):
         prims = Usd.PrimRange(prim, Usd.TraverseInstanceProxies())
         return [item for item in prims if item != prim]
 
+    def get_container_roots(self) -> list[JbContainer]:
+        """Every container the scene node holds at its root."""
+        stage = self.source.stage()
+        if stage is None:
+            return []
+        containers: list[JbContainer] = []
+        for prim in stage.GetPseudoRoot().GetChildren():
+            container = self.get_container_from_data(prim)
+            if container is not None:
+                containers.append(container)
+        return containers
+
     @staticmethod
     def geometry_path(root: str) -> str:
         """Where the geometry of an asset lives inside its container."""
         return f"{root}/geometry"
 
-    def release_instance(self, obj) -> None:
-        """De-instance every instanceable ancestor of a prim, so that it can be edited."""
+    def remove_object(self, obj) -> None:
+        """Hide the prim of the given object in the layer of its own stage."""
         if not obj:
             return
         stage = obj.GetStage()
@@ -135,36 +140,27 @@ class JbSceneObjects(JbSceneBase):
             prim = stage.GetPrimAtPath(prefix)
             if prim and prim.IsInstance():
                 prim.SetInstanceable(False)
+        UsdGeom.Imageable(stage.OverridePrim(obj.GetPath())).MakeInvisible()
 
-    def remove_object(self, obj) -> None:
-        """Hide the prim of the given object in the layer of its own stage."""
-        if not obj:
-            return
-        self.release_instance(obj)
-        container = obj.GetStage()
-        UsdGeom.Imageable(container.OverridePrim(obj.GetPath())).MakeInvisible()
-
-    def rename_prim(self, prim: Usd.Prim, name: str) -> None:
+    def rename_object(self, obj: JbObject, name: str) -> None:
         """Move the spec of one prim onto a new name in the layer that holds it."""
-        if not prim or not prim.IsValid() or prim.GetName() == name:
+        name = Tf.MakeValidIdentifier(name)
+        if not obj or not obj.IsValid() or obj.GetName() == name:
             return
-        path = prim.GetPath()
+        path = obj.GetPath()
         edit = Sdf.BatchNamespaceEdit()
         edit.Add(path, path.GetParentPath().AppendChild(name))
-        if not prim.GetStage().GetRootLayer().Apply(edit):
-            raise hou.NodeError(f"Cannot rename the placeholder: {path}")
+        obj.GetStage().GetRootLayer().Apply(edit)
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
-        """Read the material placeholders the containers of the given objects hold."""
+        containers = self.get_containers_from_objects(objects)
         materials: list[JbMaterial] = []
-        for container in self.get_containers_from_objects(objects):
+        for container in containers:
             root = self.container_root(container)
             scope = container.GetPrimAtPath(f"{root}/materials")
             if not scope:
                 continue
-            materials.extend(
-                prim for prim in scope.GetChildren() if prim.HasRelationship("jikoBindingTargets")
-            )
+            materials.extend(prim for prim in scope.GetChildren() if prim.IsA("Material"))
         return materials
 
     @staticmethod
@@ -176,6 +172,6 @@ class JbSceneObjects(JbSceneBase):
         """Houdini places its objects by prim path instead of re-parenting them."""
         self.logger.warning("Houdini object move is not implemented.")
 
-    def get_depth(self, _obj: JbData) -> int:
-        """Every prim of a layer is authored in order, so there is no depth to sort by."""
-        return 0
+    def get_parent(self, _obj: JbData) -> None:
+        """Prims of a layer are authored flat, so an object has no parent there."""
+        return None

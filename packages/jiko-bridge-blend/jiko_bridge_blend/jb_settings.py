@@ -6,21 +6,7 @@ from .jb_types import JbSettingsBase
 class JB_PG_SoloEntry(bpy.types.PropertyGroup):  # pylint: disable=invalid-name
     """One entry of the stored solo history (stored per scene)."""
 
-    containers: bpy.props.StringProperty(default="")  # type: ignore[valid-type]
-
-    def set_containers(self, containers: list) -> None:
-        """Serialize collection names to string."""
-        self.containers = ",".join(c.name for c in containers if c)
-
-    def get_containers(self) -> list:
-        """Deserialize collection names back to collections."""
-        if not self.containers:
-            return []
-        return [
-            col
-            for name in self.containers.split(",")
-            if (col := bpy.data.collections.get(name)) is not None
-        ]
+    state: bpy.props.StringProperty(default="")  # type: ignore[valid-type]
 
 
 class JB_PG_SceneSettings(bpy.types.PropertyGroup):  # pylint: disable=invalid-name
@@ -76,22 +62,22 @@ class JbSettings(JbSettingsBase):
         if settings is not None:
             settings.import_with_materials = enabled
 
-    def load_solo(self) -> list[list]:
+    def load_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""
         s = self.scene_settings
         if s is None:
             return []
-        return [entry.get_containers() for entry in s.solo if entry.get_containers()]
+        return [keys for entry in s.solo if (keys := self.decode_solo(entry.state))]
 
-    def save_solo(self, entries: list[list]) -> None:
+    def save_solo(self, entries: list[list[str]]) -> None:
         """Replace the stored solo selections with the given entries, newest first."""
         s = self.scene_settings
         if s is None:
             return
         s.solo.clear()
-        for entry_containers in entries:
+        for entry_keys in entries:
             entry = s.solo.add()
-            entry.set_containers(entry_containers)
+            entry.state = self.encode_solo(entry_keys)
 
 
 settings_classes = (

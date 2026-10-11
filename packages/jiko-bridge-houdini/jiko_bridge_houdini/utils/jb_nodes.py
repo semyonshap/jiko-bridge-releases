@@ -1,15 +1,9 @@
-"""Nodes the plugin creates in the network the artist is working in."""
+"""Houdini node utilities the plugin builds on."""
 
-import os
-import re
-from typing import Optional
+from typing import cast
 
 import hou
-from jiko_bridge_client import AssetModel, get_logger
-from jiko_bridge_houdini.jb_utils import absolute_path
-from jiko_bridge_houdini.utils.jb_utils_params import asset_cache_file, set_parms
-
-logger = get_logger(__name__)
+from jiko_bridge_houdini.utils.jb_utils_params import set_parms
 
 
 def network_editor_node() -> hou.Node:
@@ -30,33 +24,17 @@ def is_lop_network(network: hou.Node) -> bool:
     return network.childTypeCategory() == hou.lopNodeTypeCategory()
 
 
-def place_asset(network: hou.Node, cache_path: str, asset: AssetModel) -> Optional[hou.Node]:
-    """Sublayer the cached asset of one asset into the given network, once."""
-    if not is_lop_network(network):
-        logger.warning("Asset import needs a LOP network, %s is not one.", network.path())
-        return None
-    if not asset.asset_name:
-        logger.warning("Asset has no name to place: %s", asset.scene_key)
-        return None
-    filepath = asset_cache_file(cache_path, asset)
-    if not filepath or not os.path.isfile(filepath):
-        logger.warning("Asset cache file is missing: %s", filepath)
-        return None
-    key = os.path.normcase(absolute_path(filepath))
-    for child in network.children():
-        parm = child.parm("filepath1")
-        if child.type().name() == "sublayer" and parm is not None:
-            if os.path.normcase(absolute_path(parm.evalAsString())) == key:
-                return child
-    name = re.sub("[^0-9a-zA-Z_]", "_", asset.asset_name)
-    node = network.createNode("sublayer", f"jiko_{name}")
-    if not isinstance(node, hou.OpNode):
-        logger.warning("Cannot create a sublayer node in %s.", network.path())
-        return None
-    set_parms(
-        node,
-        handlemissingfiles="warn",
-        num_files=1,
-        filepath1=filepath,
-    )
-    return node
+def get_sublayer_node() -> hou.Node:
+    """The sublayer node the plugin works in, created when the network holds none.
+
+    A sublayer node is the local scene of the plugin: a project of its own, independent
+    of the others, which assets are imported into and soloed from.
+    """
+    network = network_editor_node()
+    nodes = [node for node in network.children() if node.type().name() == "sublayer"]
+    node = next((node for node in nodes if node.isSelected()), nodes[0] if nodes else None)
+    if node is not None:
+        return node
+    created = cast(hou.OpNode, network.createNode("sublayer", "jiko_scene"))
+    set_parms(created, handlemissingfiles="warn")
+    return created

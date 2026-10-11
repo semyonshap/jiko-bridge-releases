@@ -59,10 +59,3 @@ class JbUiSettings(QtWidgets.QDialog):
         self.settings.set_override(self.override.isChecked())
         self.settings.set("cache_path", self.cache_path.text())
         super().accept()
-
-
-def show_settings() -> None:
-    """Show the settings dialog of the plugin."""
-    if not hou.isUIAvailable():
-        return
-    JbUiSettings(JbSettings()).exec_()

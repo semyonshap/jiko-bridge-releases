@@ -21,11 +21,6 @@ class JbMaterialImporter(JbMaterialImporterBase):
         """Return the material name, or None if the material is missing."""
         return material.name if material else None
 
-    def set_material_name(self, material, name):
-        """Rename the material if it exists."""
-        if material:
-            material.name = name
-
     def import_material(self, asset: AssetModel, file: AssetFile) -> Optional[bpy.types.Material]:
         """Import a single material file into the scene."""
         if file.asset_type is None or file.filepath is None:

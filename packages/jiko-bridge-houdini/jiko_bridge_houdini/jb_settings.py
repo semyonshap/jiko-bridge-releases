@@ -85,11 +85,15 @@ class JbSettings(JbSettingsBase):
         """Store the override toggle."""
         self.set("override", bool(enabled))
 
-    def load_solo(self) -> list[list]:
-        """Reserved by the common DCC interface."""
-        self.logger.warning("Houdini JbSettings.load_solo is not implemented.")
-        return []
+    def load_solo(self) -> list[list[str]]:
+        """Return the stored solo selections, newest first."""
+        entries: list[list[str]] = []
+        for state in self.values.get("solo") or []:
+            keys = self.decode_solo(state)
+            if keys:
+                entries.append(keys)
+        return entries
 
-    def save_solo(self, _entries) -> None:
-        """Reserved by the common DCC interface."""
-        self.logger.warning("Houdini JbSettings.save_solo is not implemented.")
+    def save_solo(self, entries: list[list[str]]) -> None:
+        """Replace the stored solo selections with the given entries, newest first."""
+        self.values["solo"] = [self.encode_solo(entry) for entry in entries]

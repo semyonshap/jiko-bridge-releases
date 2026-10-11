@@ -21,6 +21,22 @@ class JbSceneObjects(JbSceneBase):
                         return area, region
         return None
 
+    def is_container(self, obj) -> bool:
+        """Whether the given collection carries the metadata of an asset container."""
+        if not isinstance(obj, bpy.types.Collection):
+            return False
+        return self.asset_of(obj) is not None
+
+    def is_material(self, obj) -> bool:
+        return isinstance(obj, bpy.types.Material)
+
+    def is_instance(self, obj) -> bool:
+        return (
+            isinstance(obj, bpy.types.Object)
+            and obj.instance_type == "COLLECTION"
+            and obj.instance_collection is not None
+        )
+
     def walk(self, root) -> list[JbData]:
         if not root:
             return []
@@ -88,6 +104,10 @@ class JbSceneObjects(JbSceneBase):
 
         return data
 
+    def frame_geometry(self) -> None:
+        """Move the view onto the geometry the scene currently shows."""
+        bpy.ops.view3d.view_all()
+
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
         materials: set[JbMaterial] = set()
         for obj in objects:
@@ -103,6 +123,9 @@ class JbSceneObjects(JbSceneBase):
 
     def remove_object(self, obj) -> None:
         bpy.data.objects.remove(obj, do_unlink=True)
+
+    def rename_object(self, obj, name: str) -> None:
+        obj.name = name
 
     def move_objects_to_container(self, objects, container) -> None:
         moved = set()
@@ -125,17 +148,16 @@ class JbSceneObjects(JbSceneBase):
             return list(obj.objects) + list(obj.children)
         return []
 
-    def get_depth(self, obj) -> int:
-        depth = 0
-        if isinstance(obj, (bpy.types.Object)):
-            current = obj.parent
-        else:
-            return depth
+    def get_container_roots(self) -> list[JbContainer]:
+        """The containers the source scene holds under its Assets root."""
+        root = bpy.data.collections.get("Assets")
+        return list(root.children) if root is not None else []
 
-        while current:
-            depth += 1
-            current = current.parent
-        return depth
+    def get_parent(self, obj) -> Optional[JbObject]:
+        """The parent object of a scene object; collections hold no parent here."""
+        if isinstance(obj, bpy.types.Object):
+            return obj.parent
+        return None
 
     def merge_duplicates_materials(self, name: str) -> None:
         """Remap the materials Blender names 'name.001' onto 'name'."""

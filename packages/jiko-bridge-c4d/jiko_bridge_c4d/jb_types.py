@@ -21,7 +21,7 @@ JbData: TypeAlias = JbContainer | JbObject | JbMaterial
 
 JbSceneBase: TypeAlias = JbSceneABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
 JbMaterialImporterBase: TypeAlias = JbMaterialImporterABC[JbSource, JbMaterial]
-JbSettingsBase: TypeAlias = JbSettingsABC[JbSource, JbContainer]
+JbSettingsBase: TypeAlias = JbSettingsABC[JbSource]
 JbAssetImporterBase: TypeAlias = JbAssetImporterABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]

@@ -2,10 +2,12 @@
 <shelfDocument>
   <toolshelf name="jiko_bridge" label="Jiko Bridge">
     <memberTool name="jiko_bridge_import"/>
+    <memberTool name="jiko_bridge_solo"/>
+    <memberTool name="jiko_bridge_settings"/>
     <memberTool name="jiko_bridge_reload"/>
   </toolshelf>
 
-  <tool name="jiko_bridge_import" label="Import" icon="SOP_cloud">
+  <tool name="jiko_bridge_import" label="Import" icon="COMMON_file">
     <script scriptType="python"><![CDATA[
 from jiko_bridge_houdini import JbUiCommands
 
@@ -13,18 +15,49 @@ JbUiCommands().import_assets()
 ]]></script>
   </tool>
 
+  <tool name="jiko_bridge_solo" label="Solo" icon="BUTTONS_layer_solo">
+    <script scriptType="python"><![CDATA[
+from jiko_bridge_houdini import JbUiCommands
+
+JbUiCommands().solo()
+]]></script>
+  </tool>
+
+  <tool name="jiko_bridge_settings" label="Settings" icon="BUTTONS_gear">
+    <script scriptType="python"><![CDATA[
+from jiko_bridge_houdini import JbUiCommands
+
+JbUiCommands().open_settings()
+]]></script>
+  </tool>
+
   <tool name="jiko_bridge_reload" label="Reload" icon="BUTTONS_reload">
     <script scriptType="python"><![CDATA[
 import importlib
 import sys
+import traceback
 
-for name in [n for n in sys.modules if n.startswith("jiko_bridge")]:
-    del sys.modules[name]
+OWNED = "jiko_bridge"
+
+previous = {name: module for name, module in sys.modules.items() if name.startswith(OWNED)}
+for name in previous:
+    sys.modules.pop(name, None)
 importlib.invalidate_caches()
 
-import jiko_bridge_houdini
-
-print(f"[jiko-bridge-dev] reloaded {jiko_bridge_houdini.__file__}")
+try:
+    import jiko_bridge_houdini
+except Exception:
+    traceback.print_exc()
+    for name in [n for n in sys.modules if n.startswith(OWNED)]:
+        sys.modules.pop(name, None)
+    sys.modules.update(previous)
+    print("[jiko-bridge-dev] reload failed; keeping previous modules")
+else:
+    try:
+        jiko_bridge_houdini.install_hotkeys()
+    except Exception:
+        traceback.print_exc()
+    print(f"[jiko-bridge-dev] reloaded {jiko_bridge_houdini.__file__}")
 ]]></script>
   </tool>
 </shelfDocument>

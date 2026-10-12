@@ -41,12 +41,13 @@ class JbSceneAsset(JbSceneObjects):
             return self.asset_of(data)
         if not isinstance(data, JbObject) or not data:
             return None
-        if self.is_instance(data):
-            return self.asset_of(data)
+        instance = self.instance_root(data)
+        if instance is not None:
+            return self.asset_of(instance)
         stage = data.GetStage()
         root = str(data.GetPath()).strip("/").split("/", maxsplit=1)[0]
         prim = stage.GetPrimAtPath(f"/{root}") if stage and root else None
-        return self.asset_of(prim)
+        return self.asset_of(prim) if prim else None
 
     def write_asset(self, container, asset, file=None) -> None:
         fields = asset.to_dict()

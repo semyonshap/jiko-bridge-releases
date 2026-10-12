@@ -8,7 +8,13 @@ from jiko_bridge_houdini.jb_types import (
     JbObject,
 )
 from jiko_bridge_houdini.scene.jb_scene_asset import JbSceneAsset
-from jiko_bridge_houdini.utils.jb_utils_params import asset_cache_file
+from jiko_bridge_houdini.utils.jb_utils_params import (
+    asset_cache_file,
+    cache_key,
+    cache_root,
+    layer_index,
+    set_layer_enabled,
+)
 from pxr import Sdf, Tf, Usd, UsdGeom
 
 
@@ -20,7 +26,7 @@ class JbSceneContainer(JbSceneAsset):
 
     def get_container(self, asset) -> JbContainer | None:
         path = asset_cache_file(self.settings.get("cache_path"), asset)
-        if self.settings.get_override() or not path or not os.path.isfile(path):
+        if not path or not os.path.isfile(path):
             return None
         container = self._containers.get(asset)
         if container is None:
@@ -47,7 +53,7 @@ class JbSceneContainer(JbSceneAsset):
                 )
             if layer is None:
                 raise hou.NodeError(f"Cannot open asset layer: {path}")
-            if self.settings.get_override() or not layer.rootPrims:
+            if not layer.rootPrims:
                 layer.Clear()
                 self._set_layer_metrics(layer)
             container = Usd.Stage.Open(layer)
@@ -66,8 +72,9 @@ class JbSceneContainer(JbSceneAsset):
             return data
         if not isinstance(data, JbObject) or not data:
             return None
-        if self.is_instance(data):
-            for spec in data.GetPrimStack():
+        instance = self.instance_root(data)
+        if instance is not None:
+            for spec in instance.GetPrimStack():
                 info = spec.GetInfo("references")
                 applied = list(info.GetAppliedItems()) if info else []
                 reference = next((item for item in applied if item.assetPath), None)
@@ -77,21 +84,42 @@ class JbSceneContainer(JbSceneAsset):
                 if layer is not None:
                     return Usd.Stage.Open(layer)
                 break
-        root = str(data.GetPath()).strip("/").split("/", maxsplit=1)[0]
-        stage = self.source.stage()
-        if stage is None:
+        asset = self.read_asset(data)
+        if asset is None:
             return None
-        for layer in stage.GetLayerStack():
-            if layer.defaultPrim == root:
-                return Usd.Stage.Open(layer)
-        return None
+        path = asset_cache_file(self.settings.get("cache_path"), asset)
+        if not path or not os.path.isfile(path):
+            return None
+        layer = Sdf.Layer.FindOrOpen(path)
+        return Usd.Stage.Open(layer) if layer is not None else None
 
     def clear_container(self, container) -> None:
-        if not self.settings.get_override():
-            return
+        """Disable the layer of a container on the scene node before the layer is rewritten."""
+        target = cache_key(self.container_key(container))
+        index = layer_index(self.source, target) if target else None
+        if index is not None:
+            set_layer_enabled(self.source, index, False)
         layer = container.GetRootLayer()
         layer.Clear()
         self._set_layer_metrics(layer)
+
+    def attach_container(self, container) -> None:
+        """Sublayer one container into the scene node, or turn its entry back on."""
+        count = self.source.parm("num_files")
+        if count is None:
+            return
+        path = self.container_key(container)
+        index = layer_index(self.source, cache_key(path))
+        if index is not None:
+            set_layer_enabled(self.source, index, True)
+            return
+        asset = self.asset_of(container)
+        cache_path = self.settings.get("cache_path")
+        authored = asset_cache_file(cache_root(cache_path), asset, expand=False) if asset else None
+        count.insertMultiParmInstance(count.evalAsInt())
+        parm = self.source.parm(f"filepath{count.evalAsInt()}")
+        if parm is not None:
+            parm.set(authored or path)
 
     def bind_materials(self, container: JbContainer) -> None:
         """Point every placeholder material of one container at the material it names."""

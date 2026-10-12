@@ -51,11 +51,11 @@ class JbSettingsABC(ABC, Generic[JbSourceT]):
         """Store whether an imported file is converted to the scene units and up axis."""
 
     @abstractmethod
-    def load_solo(self) -> list[list[str]]:
+    def get_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""
 
     @abstractmethod
-    def save_solo(self, entries: list[list[str]]) -> None:
+    def set_solo(self, entries: list[list[str]]) -> None:
         """Replace the stored solo selections with the given entries, newest first."""
 
     @staticmethod
@@ -202,9 +202,7 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
         """Return the asset stored on the given scene data itself, without resolving it."""
 
     @abstractmethod
-    def read_asset(
-        self, data: JbObjectT | JbContainerT | JbMaterialT
-    ) -> Optional[AssetModel]:
+    def read_asset(self, data: JbObjectT | JbContainerT | JbMaterialT) -> Optional[AssetModel]:
         """Return the asset the given scene data stands for, resolved up to its container."""
 
     @abstractmethod
@@ -220,9 +218,7 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
             self.write_asset(cast(JbContainerT, dst), asset)
 
     @abstractmethod
-    def get_container_from_data(
-        self, data: JbContainerT | JbObjectT
-    ) -> Optional[JbContainerT]:
+    def get_container_from_data(self, data: JbContainerT | JbObjectT) -> Optional[JbContainerT]:
         """Return the container the given scene data stands for, itself when it already is one.
 
         Data that instances another asset stands for the asset it references.

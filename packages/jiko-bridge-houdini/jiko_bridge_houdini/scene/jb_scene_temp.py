@@ -46,8 +46,6 @@ class JbSceneTemp(JbSceneInstance):
         sub_layers = cast(list[str], root.subLayerPaths)
         if file_name not in sub_layers:
             sub_layers.append(file_name)
-            if self.settings.get_override() and layer.rootPrims:
-                layer.Clear()
         return layer
 
     @contextmanager

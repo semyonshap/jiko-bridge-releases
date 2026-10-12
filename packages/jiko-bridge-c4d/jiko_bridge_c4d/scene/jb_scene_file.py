@@ -36,6 +36,13 @@ UP_AXIS_MATRICES = {
     "X": c4d.utils.MatrixRotZ(c4d.utils.DegToRad(90.0)),
 }
 
+# FBX importer option of the up axis a file declares.
+FBX_UP_AXIS = {
+    "X": c4d.FBXIMPORT_UP_AXIS_X,
+    "Y": c4d.FBXIMPORT_UP_AXIS_Y,
+    "Z": c4d.FBXIMPORT_UP_AXIS_Z,
+}
+
 
 class JbSceneFile(JbSceneTemp):
     """File import/export layer in the scene hierarchy."""
@@ -116,6 +123,9 @@ class JbSceneFile(JbSceneTemp):
             imex[c4d.FBXIMPORT_CAMERAS] = True
             imex[c4d.FBXIMPORT_LIGHTS] = True
             imex[c4d.FBXIMPORT_SINGLE_MAT_SELECTIONTAGS] = False
+            imex[c4d.FBXIMPORT_UP_AXIS] = FBX_UP_AXIS.get(
+                AssetModel.file_up_axis(file) or "", c4d.FBXIMPORT_UP_AXIS_Y
+            )
 
         result = self._merge_document(file_path)
         if not result:

@@ -96,6 +96,14 @@ class JbSceneObjects(JbSceneBase):
     def is_instance(self, obj) -> bool:
         return isinstance(obj, JbObject) and bool(obj) and obj.IsInstance()
 
+    def instance_root(self, obj) -> JbObject | None:
+        """The instance an object sits in, also when the object is a proxy of its contents."""
+        if not isinstance(obj, JbObject) or not obj:
+            return None
+        while obj.IsInstanceProxy():
+            obj = obj.GetParent()
+        return obj if obj.IsInstance() else None
+
     def walk(self, root) -> list[JbData]:
         result = []
         for obj in root:
@@ -153,15 +161,8 @@ class JbSceneObjects(JbSceneBase):
         obj.GetStage().GetRootLayer().Apply(edit)
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
-        containers = self.get_containers_from_objects(objects)
-        materials: list[JbMaterial] = []
-        for container in containers:
-            root = self.container_root(container)
-            scope = container.GetPrimAtPath(f"{root}/materials")
-            if not scope:
-                continue
-            materials.extend(prim for prim in scope.GetChildren() if prim.IsA("Material"))
-        return materials
+        """The selected material sockets, which are the materials of the scene."""
+        return [obj for obj in objects if isinstance(obj, JbObject) and obj and obj.IsA("Material")]
 
     @staticmethod
     def _subsets(obj: Usd.Prim) -> list[Usd.Prim]:

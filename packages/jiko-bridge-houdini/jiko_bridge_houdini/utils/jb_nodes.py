@@ -24,7 +24,7 @@ def is_lop_network(network: hou.Node) -> bool:
     return network.childTypeCategory() == hou.lopNodeTypeCategory()
 
 
-def get_sublayer_node() -> hou.Node:
+def get_sublayer_node() -> hou.LopNode:
     """The sublayer node the plugin works in, created when the network holds none.
 
     A sublayer node is the local scene of the plugin: a project of its own, independent
@@ -34,7 +34,7 @@ def get_sublayer_node() -> hou.Node:
     nodes = [node for node in network.children() if node.type().name() == "sublayer"]
     node = next((node for node in nodes if node.isSelected()), nodes[0] if nodes else None)
     if node is not None:
-        return node
-    created = cast(hou.OpNode, network.createNode("sublayer", "jiko_scene"))
-    set_parms(created, handlemissingfiles="warn")
+        return cast(hou.LopNode, node)
+    created = cast(hou.LopNode, network.createNode("sublayer", "jiko_scene"))
+    set_parms(created, handlemissingfiles="warn", num_files=0)
     return created

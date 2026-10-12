@@ -62,14 +62,14 @@ class JbSettings(JbSettingsBase):
         if settings is not None:
             settings.import_with_materials = enabled
 
-    def load_solo(self) -> list[list[str]]:
+    def get_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""
         s = self.scene_settings
         if s is None:
             return []
         return [keys for entry in s.solo if (keys := self.decode_solo(entry.state))]
 
-    def save_solo(self, entries: list[list[str]]) -> None:
+    def set_solo(self, entries: list[list[str]]) -> None:
         """Replace the stored solo selections with the given entries, newest first."""
         s = self.scene_settings
         if s is None:

@@ -59,7 +59,7 @@ class JbSettings(JbSettingsBase):
         bc.SetBool(self._SETTING_CONVERT_SPACE, enabled)
         self._save_container(bc)
 
-    def load_solo(self) -> list[list[str]]:
+    def get_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""
         root_bc = self._doc.GetDataInstance().GetContainer(self._SOLO_ID)
         entries: list[list[str]] = []
@@ -71,7 +71,7 @@ class JbSettings(JbSettingsBase):
                 entries.append(keys)
         return entries
 
-    def save_solo(self, entries: list[list[str]]) -> None:
+    def set_solo(self, entries: list[list[str]]) -> None:
         """Replace the stored solo selections with the given entries, newest first."""
         root_bc = c4d.BaseContainer()
         for i, entry in enumerate(entries):

@@ -14,7 +14,6 @@ DEFAULTS = {
     "export_format": "fbx",
     "import_with_materials": False,
     "convert_space": True,
-    "override": False,
 }
 
 
@@ -77,15 +76,7 @@ class JbSettings(JbSettingsBase):
         """Store the conversion toggle."""
         self.set("convert_space", bool(enabled))
 
-    def get_override(self) -> bool:
-        """Whether cached assets are rebuilt from the bridge on every import."""
-        return bool(self.get("override"))
-
-    def set_override(self, enabled: bool) -> None:
-        """Store the override toggle."""
-        self.set("override", bool(enabled))
-
-    def load_solo(self) -> list[list[str]]:
+    def get_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""
         entries: list[list[str]] = []
         for state in self.values.get("solo") or []:
@@ -94,6 +85,6 @@ class JbSettings(JbSettingsBase):
                 entries.append(keys)
         return entries
 
-    def save_solo(self, entries: list[list[str]]) -> None:
+    def set_solo(self, entries: list[list[str]]) -> None:
         """Replace the stored solo selections with the given entries, newest first."""
         self.values["solo"] = [self.encode_solo(entry) for entry in entries]

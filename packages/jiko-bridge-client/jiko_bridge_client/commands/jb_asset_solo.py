@@ -38,16 +38,13 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
         return get_logger(type(self).__module__)
 
     def solo(self) -> None:
-        """Isolate the selection, or the previous selection when it is empty."""
+        """Isolate the selection, the previous one, or show every container again."""
         keys = self._solo_selection()
-        if not keys:
-            return
         wanted = set(keys)
         for container in self.scene.get_container_roots():
             asset = self.scene.read_asset(container)
-            self.scene.set_container_visibility(
-                container, asset is not None and asset.scene_key in wanted
-            )
+            visible = not wanted or (asset is not None and asset.scene_key in wanted)
+            self.scene.set_container_visibility(container, visible)
         self.scene.frame_geometry()
 
     def _solo_selection(self) -> list[str]:
@@ -61,15 +58,15 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
 
     def _remember(self, settings: JbSettingsABC[JbSourceT], keys: list[str]) -> None:
         """Push a selection onto the history, ignoring a repeat of the newest entry."""
-        entries = settings.load_solo()
+        entries = settings.get_solo()
         if entries and set(entries[0]) == set(keys):
             return
-        settings.save_solo([keys, *entries][: self.history_size])
+        settings.set_solo([keys, *entries][: self.history_size])
 
     def _forget(self, settings: JbSettingsABC[JbSourceT]) -> list[str]:
         """Drop the newest entry and return the one before it."""
-        entries = settings.load_solo()
+        entries = settings.get_solo()
         if len(entries) < 2:
             return []
-        settings.save_solo(entries[1:])
+        settings.set_solo(entries[1:])
         return entries[1]

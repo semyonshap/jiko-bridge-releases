@@ -1,5 +1,7 @@
 """Commands of the Houdini plugin: the shared workflows bound to this node."""
 
+from typing import cast
+
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import (
     JbAssetExporterBase,
@@ -43,6 +45,14 @@ class JbAssetExporter(JbAssetExporterBase):
 class JbAssetSolo(JbAssetSoloBase):
     scene_class = JbScene
     settings_class = JbSettings
+
+    def solo(self) -> None:
+        scene = cast(JbScene, self.scene)
+        for data in scene.get_selection():
+            container = scene.get_container_from_data(data)
+            if container is not None:
+                scene.attach_container(container)
+        super().solo()
 
 
 class JbCommands:

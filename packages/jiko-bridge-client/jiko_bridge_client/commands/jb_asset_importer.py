@@ -63,16 +63,20 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         """Return a confirmation message based on the current selection."""
         materials, containers = self._collect_data()
         if materials:
-            return (
-                "Import assets for materials?\n"
-                f"{len(materials)} material(s) with asset info found in selection."
-            )
-        if containers:
-            return (
-                "Import assets for asset containers?\n"
-                f"{len(containers)} asset container(s) found in selection."
-            )
-        return "Import active asset from Jiko Bridge."
+            header = "Import assets for materials?"
+            names = [self.materials.get_material_name(material) for material in materials]
+        elif containers:
+            header = "Reimport assets?"
+            names = [
+                asset.asset_name
+                for asset in (self.scene.read_asset(container) for container in containers)
+                if asset is not None
+            ]
+        else:
+            return "Import active asset from Jiko Bridge."
+        found = [name for name in names if name]
+        more = f" and {len(found) - 2} more..." if len(found) > 2 else ""
+        return f"{header}\n{', '.join(found[:2])}{more}"
 
     def _collect_data(
         self, objects: list[JbObjectT] | None = None
@@ -117,23 +121,17 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         if not asset_model:
             return None
         asset_model.active_type = None
-        asset = self.api.get_asset(asset_model)
-        if asset is not None:
-            self.scene.clear_container(container)
-        return asset
+        return self.api.get_asset(asset_model)
 
     def _import_models(self, asset: AssetModel) -> None:
-        """Load the model files of one asset into its container, creating it when missing."""
+        """Load the model files of one asset, rebuilding the container it already has."""
         files = asset.files_of("model")
         if not files:
             return
         container = self.scene.get_container(asset)
-        if container is None:
-            self._import_container(asset, files)
-            return
-        self._containers[asset.scene_key] = container
-        self.scene.create_instance(container, asset)
-        self._convert_container(container)
+        if container is not None:
+            self.scene.clear_container(container)
+        self._import_container(asset, files)
 
     def _import_container(self, asset: AssetModel, files: list[AssetFile]) -> JbContainerT:
         """Create the container of an asset, load its files and resolve its placeholders."""
@@ -173,7 +171,8 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self.scene.cleanup_container(container)
         if self.settings.get_import_with_materials():
             for asset in self._collect_assets(objects):
-                self._import_asset(asset)
+                if self._resolve_container(asset) is None:
+                    self._import_asset(asset)
 
     def _resolve_asset(self, name: str, search: bool = True) -> AssetModel | None:
         """Resolve an asset by bundled name or by search, caching misses too."""
@@ -190,16 +189,24 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self._resolved[key] = asset
         return asset
 
+    def _resolve_container(self, asset: AssetModel) -> JbContainerT | None:
+        """Container of one asset, looked up once and remembered for the running import."""
+        if asset.scene_key not in self._containers:
+            container = self.scene.get_container(asset)
+            if container is None:
+                return None
+            self._containers[asset.scene_key] = container
+        return self._containers[asset.scene_key]
+
     def _resolve_placeholder(
         self, obj: JbObjectT, container: JbContainerT, asset_model: AssetModel
     ) -> None:
         """Instance the asset a placeholder asks for, importing it when it is missing."""
         if not asset_model.files_of("model"):
             return
-        self._import_asset(asset_model)
-        asset_container = self._containers.get(asset_model.scene_key) or self.scene.get_container(
-            asset_model
-        )
+        if self._resolve_container(asset_model) is None:
+            self._import_asset(asset_model)
+        asset_container = self._containers.get(asset_model.scene_key)
         if asset_container is None or self.scene.is_equal_container(asset_container, container):
             return
         self.scene.create_instance(

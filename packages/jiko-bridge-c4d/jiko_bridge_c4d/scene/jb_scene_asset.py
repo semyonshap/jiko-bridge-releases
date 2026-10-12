@@ -4,8 +4,8 @@ import os
 from typing import Optional
 
 import c4d
-from jiko_bridge_client import AssetModel
 from jiko_bridge_c4d.scene.jb_scene_objects import JbSceneObjects
+from jiko_bridge_client import AssetModel
 
 
 class JbSceneAsset(JbSceneObjects):

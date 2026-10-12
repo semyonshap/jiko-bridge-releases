@@ -1,50 +1,9 @@
-from typing import Any, Optional
+import os
+from typing import Optional
 
 import hou
-from jiko_bridge_client import AssetFile, AssetModel
+from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_utils import absolute_path
-
-
-def node_assets(node: hou.OpNode) -> list[AssetModel]:
-    """Every asset entry of the node, in parameter order."""
-    count = node.parm("num_assets")
-    entries = count.multiParmInstancesAsData() if count is not None else []
-    return [asset for asset in map(_asset, entries) if asset.pack_name and asset.asset_name]
-
-
-def _asset(entry: dict[str, Any]) -> AssetModel:
-    """Asset one entry of the asset list describes."""
-    return AssetModel(
-        vault_name=entry.get("vault_name#") or None,
-        pack_name=entry.get("pack_name#") or None,
-        asset_name=entry.get("asset_name#") or None,
-        files=[
-            AssetFile(
-                filepath=item.get("filepath#_#") or None,
-                asset_type=item.get("asset_type#_#") or None,
-                bridge_type=item.get("bridge_type#_#") or None,
-            )
-            for item in entry.get("num_files#", [])
-        ],
-    )
-
-
-def _asset_data(asset: AssetModel) -> dict[str, Any]:
-    """Entry of the asset list that stores an asset."""
-    return {
-        "vault_name#": asset.vault_name or "",
-        "pack_name#": asset.pack_name or "",
-        "asset_name#": asset.asset_name or "",
-        "num_files#": [
-            {
-                "filepath#_#": file.filepath or "",
-                "asset_type#_#": file.asset_type or "",
-                "bridge_type#_#": file.bridge_type or "",
-            }
-            for file in asset.files
-        ],
-    }
-
 
 CACHE_VARIABLE = "JIKO_BRIDGE_CACHE"
 
@@ -77,13 +36,28 @@ def asset_cache_file(cache_path: str, asset: AssetModel, expand: bool = True) ->
     )
 
 
-def add_asset(node: hou.OpNode, asset: AssetModel) -> None:
-    """Add the asset the Bridge returned to the asset list of the node."""
-    count = node.parm("num_assets")
+def cache_key(path: str) -> str:
+    """Cache path a layer parameter points at, comparable between nodes."""
+    return os.path.normcase(absolute_path(path or ""))
+
+
+def layer_index(node: hou.OpNode, key: str) -> Optional[int]:
+    """Instance index of the sublayer entry of a node whose filepath matches the key."""
+    count = node.parm("num_files")
     if count is None:
-        raise hou.NodeError("The asset parameter is missing. Rebuild the HDA.")
-    assets = [*node_assets(node), asset]
-    count.setMultiParmInstancesFromData([_asset_data(item) for item in assets])
+        return None
+    for index in range(1, int(count.eval()) + 1):
+        parm = node.parm(f"filepath{index}")
+        if parm is not None and cache_key(str(parm.eval())) == key:
+            return index
+    return None
+
+
+def set_layer_enabled(node: hou.OpNode, index: int, enabled: bool) -> None:
+    """Turn the Enable toggle of one sublayer entry of a node on or off."""
+    parm = node.parm(f"enable{index}")
+    if parm is not None:
+        parm.set(enabled)
 
 
 def set_parms(node: hou.OpNode, **values) -> None:

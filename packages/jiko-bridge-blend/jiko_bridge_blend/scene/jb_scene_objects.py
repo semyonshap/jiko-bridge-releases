@@ -74,6 +74,15 @@ class JbSceneObjects(JbSceneBase):
                     seen.add(item)
                     yield item
 
+    def clear_selection(self) -> None:
+        """Drop the selected objects and the active object of the view layer."""
+        view_layer = self.source.view_layer
+        if not view_layer:
+            return
+        for obj in list(view_layer.objects.selected):
+            obj.select_set(False)
+        view_layer.objects.active = None
+
     def get_selection(self) -> list[JbData]:
         ctx = self.source
         data: list[JbData] = []
@@ -179,13 +188,11 @@ class JbSceneObjects(JbSceneBase):
                 return result
         return None
 
-    def set_container_visibility(self, container, visible: Optional[bool]) -> None:
-        """Show or hide a collection in the viewport; None keeps the inherited state."""
-        if visible is None:
-            return
+    def set_container_visible(self, container, visible: Optional[bool]) -> None:
+        """Show or hide a collection in the viewport; None drops the solo override."""
         view_layer = self.source.view_layer
         if not view_layer:
             return
         layer_col = self._find_layer_collection(view_layer.layer_collection, container)
         if layer_col:
-            layer_col.hide_viewport = not visible
+            layer_col.hide_viewport = visible is False

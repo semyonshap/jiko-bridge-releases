@@ -62,6 +62,7 @@ class JbSceneContainer(JbSceneAsset):
         prim = container.GetPrimAtPath(root)
         if not prim or not prim.IsValid():
             prim = UsdGeom.Xform.Define(container, root).GetPrim()
+        Usd.ModelAPI(prim).SetKind("component")
         if container.GetDefaultPrim() != prim:
             container.SetDefaultPrim(prim)
         self.write_asset(container, asset, file)
@@ -124,27 +125,25 @@ class JbSceneContainer(JbSceneAsset):
     def bind_materials(self, container: JbContainer) -> None:
         """Point every placeholder material of one container at the material it names."""
         root = self.container_root(container)
+        identity = container.GetRootLayer().identifier
         scope = container.GetPrimAtPath(f"{root}/materials")
         if not scope:
             return
         for socket in scope.GetChildren():
             if not socket.IsA("Material"):
                 continue
-            provider = next(
-                (
-                    stage
-                    for key, stage in self._containers.items()
-                    if Tf.MakeValidIdentifier(key.scene_key) == socket.GetName()
-                ),
-                None,
-            )
-            if provider is None:
+            material = self.asset_of(socket)
+            if material is None:
                 continue
-            source_file = os.path.join(
-                os.path.dirname(provider.GetRootLayer().identifier), "mtl.usd"
-            ).replace("\\", "/")
+            path = asset_cache_file(self.settings.get("cache_path"), material)
+            if not path or cache_key(path) == cache_key(identity):
+                continue
+            source_file = os.path.join(os.path.dirname(path), "mtl.usd").replace("\\", "/")
             if not os.path.isfile(source_file):
                 continue
 
-            prim_path = f"{self.container_root(provider)}/materials/{socket.GetName()}"
+            prim_path = (
+                f"/{Tf.MakeValidIdentifier(self.container_name(material))}"
+                f"/materials/{socket.GetName()}"
+            )
             self.reference(socket, source_file, prim_path)

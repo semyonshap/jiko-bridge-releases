@@ -1,5 +1,3 @@
-"""Commands of the Cinema 4D plugin: the shared workflows bound to this document."""
-
 from jiko_bridge_c4d.jb_settings import JbSettings
 from jiko_bridge_c4d.jb_types import (
     JbAssetExporterBase,
@@ -31,6 +29,13 @@ class JbAssetSolo(JbAssetSoloBase):
     scene_class = JbScene
     settings_class = JbSettings
     history_size = 10
+
+    def after_solo(self, containers) -> None:
+        """Hide the Assets root while containers are soloed, so the defaults disappear with it."""
+        root = self.source.SearchObject("Assets")
+        if root is None:
+            return
+        self.scene.set_visible(root, False if containers else None)
 
 
 class JbCommands:

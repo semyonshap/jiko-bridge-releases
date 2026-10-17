@@ -5,7 +5,7 @@ import json
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from logging import Logger
-from typing import Any, Generator, Generic, List, Optional, TypeAlias, TypeVar, cast
+from typing import Any, Generator, Generic, List, Optional, TypeAlias, TypeVar
 
 from .logger import get_logger
 from .models import AssetFile, AssetModel
@@ -121,6 +121,12 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
     def get_selection(self) -> list[JbObjectT | JbContainerT | JbMaterialT]:
         """Return the currently selected objects or materials."""
 
+    def clear_selection(self) -> None:
+        """Drop the selection of the scene.
+
+        The default leaves the selection as it is.
+        """
+
     @abstractmethod
     def is_container(self, obj: JbContainerT | JbObjectT) -> bool:
         """Whether the given data is one of the scene's asset containers."""
@@ -156,7 +162,13 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
             parent = self.get_parent(parent)
         return depth
 
-    def set_container_visibility(self, container: JbContainerT, visible: bool | None) -> None:
+    def set_visible(self, obj: JbObjectT | JbContainerT, visible: bool | None) -> None:
+        """Show or hide one object of the scene; None lets it inherit from its parent.
+
+        The default leaves the scene as it is.
+        """
+
+    def set_container_visible(self, container: JbContainerT, visible: bool | None) -> None:
         """Show, hide or release one container; None lets it inherit from its parent.
 
         The default leaves the scene as it is.
@@ -207,15 +219,18 @@ class JbSceneABC(  # pylint: disable=too-many-public-methods
 
     @abstractmethod
     def write_asset(
-        self, container: JbContainerT, asset: AssetModel, file: Optional[AssetFile] = None
+        self,
+        data: JbContainerT | JbObjectT,
+        asset: AssetModel,
+        file: Optional[AssetFile] = None,
     ) -> None:
-        """Store the asset in the container's custom properties."""
+        """Store the asset in the custom properties of the given scene data."""
 
     def copy_asset(self, src: JbContainerT, dst: JbContainerT | JbObjectT) -> None:
         """Copy the asset of one container onto another object."""
         asset = self.read_asset(src)
         if asset is not None:
-            self.write_asset(cast(JbContainerT, dst), asset)
+            self.write_asset(dst, asset)
 
     @abstractmethod
     def get_container_from_data(self, data: JbContainerT | JbObjectT) -> Optional[JbContainerT]:

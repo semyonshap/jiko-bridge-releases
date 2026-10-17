@@ -7,7 +7,7 @@ from jiko_bridge_houdini.jb_types import (
     JbObject,
 )
 from jiko_bridge_houdini.scene.jb_scene_objects import JbSceneObjects
-from pxr import Sdf, Usd, UsdGeom
+from pxr import Sdf, UsdGeom
 
 
 class JbSceneAsset(JbSceneObjects):
@@ -49,18 +49,19 @@ class JbSceneAsset(JbSceneObjects):
         prim = stage.GetPrimAtPath(f"/{root}") if stage and root else None
         return self.asset_of(prim) if prim else None
 
-    def write_asset(self, container, asset, file=None) -> None:
+    def write_asset(self, data, asset, file=None) -> None:
         fields = asset.to_dict()
         asset_type = file.asset_type if file is not None else asset.active_type
         if asset_type:
             fields["assetType"] = asset_type
-        path = self.container_root(container)
-        prim = container.GetPrimAtPath(path)
-        if not prim or not prim.IsValid():
-            prim = UsdGeom.Xform.Define(container, path).GetPrim()
+        if isinstance(data, JbObject):
+            prim = data
+        else:
+            path = self.container_root(data)
+            prim = data.GetPrimAtPath(path)
+            if not prim or not prim.IsValid():
+                prim = UsdGeom.Xform.Define(data, path).GetPrim()
         values = {key: str(fields[key]) for key in AssetModel.asset_fields if fields.get(key)}
-        if values:
-            Usd.ModelAPI(prim).SetKind("component")
         for key in AssetModel.asset_fields:
             attribute = prim.CreateAttribute(key, Sdf.ValueTypeNames.String, custom=True)
             if key in values:

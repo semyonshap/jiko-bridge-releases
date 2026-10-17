@@ -47,5 +47,6 @@ class JbMaterialImporter(JbMaterialImporterBase):
             material = UsdShade.Material.Define(
                 stage, scope.AppendChild(Tf.MakeValidIdentifier(name))
             )
+            self.scene.write_asset(material.GetPrim(), asset)
             self._standard.apply_channel(material, channel, source_path(file.filepath))
         return material.GetPrim()

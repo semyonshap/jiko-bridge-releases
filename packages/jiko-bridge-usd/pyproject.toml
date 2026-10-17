@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jiko-bridge-usd"
+dynamic = ["version"]
+description = "USD scene layer shared by Jiko Bridge plugins that work on USD stages."
+requires-python = ">=3.10"
+dependencies = ["jiko-bridge-client>=1.0.0"]
+
+[tool.hatch.version]
+path = "jiko_bridge_usd/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["jiko_bridge_usd"]

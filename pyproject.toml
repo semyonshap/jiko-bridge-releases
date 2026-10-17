@@ -51,6 +51,7 @@ ignored-modules = [
     "c4d",
     "maxon",
     "hou",
+    "hdefereval",
     "hutil",
     "loputils",
     "pxr",

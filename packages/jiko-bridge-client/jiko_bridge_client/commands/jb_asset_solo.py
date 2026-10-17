@@ -20,7 +20,7 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
     """Base class for the solo command holding the shared solo workflow.
 
     The workflow reads the assets of the selection, keeps the history on the
-    settings, and drives the scene's low-level container visibility itself.
+    settings, and shows or hides the containers of the scene itself.
     """
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
@@ -38,14 +38,24 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
         return get_logger(type(self).__module__)
 
     def solo(self) -> None:
-        """Isolate the selection, the previous one, or show every container again."""
-        keys = self._solo_selection()
-        wanted = set(keys)
+        """Isolate the selection, the previous one, or release every container again."""
+        keys = set(self._solo_selection())
+        matching: list[JbContainerT] = []
         for container in self.scene.get_container_roots():
             asset = self.scene.read_asset(container)
-            visible = not wanted or (asset is not None and asset.scene_key in wanted)
-            self.scene.set_container_visibility(container, visible)
+            in_solo = asset is not None and asset.scene_key in keys
+            if in_solo:
+                matching.append(container)
+            self.scene.set_container_visible(container, in_solo if keys else None)
+        self.after_solo(matching)
+        self.scene.clear_selection()
         self.scene.frame_geometry()
+
+    def after_solo(self, containers: list[JbContainerT]) -> None:
+        """Prepare the scene once the containers are set, before the view is framed.
+
+        The default leaves the scene as it is.
+        """
 
     def _solo_selection(self) -> list[str]:
         assets = (self.scene.read_asset(item) for item in self.scene.get_selection())

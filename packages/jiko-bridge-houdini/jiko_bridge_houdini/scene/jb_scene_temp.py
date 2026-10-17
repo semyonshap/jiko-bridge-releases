@@ -125,14 +125,12 @@ class JbSceneTemp(JbSceneInstance):
                 continue
             subsets = self._subsets(mesh)
             targets: dict[str, list[Usd.Prim]] = {}
-            if not subsets:
+            if subsets:
+                targets = {subset.GetName(): [subset] for subset in subsets}
+            else:
                 bound, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
                 if bound:
                     targets = {bound.GetPrim().GetName(): [mesh]}
-            elif len(subsets) == 1:
-                targets = {subsets[0].GetName(): [mesh]}
-            else:
-                targets = {subset.GetName(): [subset] for subset in subsets}
             for name, bound_prims in targets.items():
                 path = f"{scope}/{Tf.MakeValidIdentifier(name)}"
                 material = UsdShade.Material.Define(stage, path)

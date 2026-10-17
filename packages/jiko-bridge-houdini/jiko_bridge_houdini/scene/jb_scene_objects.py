@@ -2,6 +2,7 @@
 
 import os
 
+import hdefereval
 import hou
 from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_settings import JbSettings
@@ -57,7 +58,7 @@ class JbSceneObjects(JbSceneBase):
             reference = source_file
         prim.GetReferences().AddReference(reference.replace("\\", "/"), source_path)
 
-    def set_container_visibility(self, container: JbContainer, visible: bool | None) -> None:
+    def set_container_visible(self, container: JbContainer, visible: bool | None) -> None:
         """Show, hide or release one container in the viewport, without writing its layer."""
         node = self.source
         network = node.parent()
@@ -85,7 +86,13 @@ class JbSceneObjects(JbSceneBase):
         """Move the view onto the geometry the scene currently shows."""
         viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
         if isinstance(viewer, hou.SceneViewer):
-            viewer.curViewport().frameAll()
+            hdefereval.executeDeferred(lambda: viewer.curViewport().frameAll())
+
+    def clear_selection(self) -> None:
+        """Drop the scene graph selection of the viewer."""
+        viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
+        if isinstance(viewer, hou.SceneViewer):
+            viewer.setCurrentSceneGraphSelection(())
 
     def is_container(self, obj) -> bool:
         return self.asset_of(obj) is not None
@@ -116,7 +123,7 @@ class JbSceneObjects(JbSceneBase):
         """Every prim a container holds in its layer."""
         if not isinstance(obj, JbContainer):
             return []
-        prim = obj.GetPrimAtPath(self.geometry_path(self.container_root(obj)))
+        prim = obj.GetPrimAtPath(self.container_root(obj))
         if not prim:
             return []
         prims = Usd.PrimRange(prim, Usd.TraverseInstanceProxies())
@@ -151,14 +158,30 @@ class JbSceneObjects(JbSceneBase):
         UsdGeom.Imageable(stage.OverridePrim(obj.GetPath())).MakeInvisible()
 
     def rename_object(self, obj: JbObject, name: str) -> None:
-        """Move the spec of one prim onto a new name in the layer that holds it."""
+        """Move the spec of one prim onto a new name in the layer that defines it."""
         name = Tf.MakeValidIdentifier(name)
         if not obj or not obj.IsValid() or obj.GetName() == name:
             return
         path = obj.GetPath()
+        stage = obj.GetStage()
+        layers = set(stage.GetLayerStack())
+        layer = next((spec.layer for spec in obj.GetPrimStack() if spec.layer in layers), None)
+        if layer is None:
+            self.logger.warning("Cannot rename %s to %s", path, name)
+            return
         edit = Sdf.BatchNamespaceEdit()
         edit.Add(path, path.GetParentPath().AppendChild(name))
-        obj.GetStage().GetRootLayer().Apply(edit)
+        if not layer.Apply(edit):
+            self.logger.warning("Cannot rename %s to %s", path, name)
+            return
+        renamed = path.GetParentPath().AppendChild(name)
+        for prim in Usd.PrimRange(stage.GetPseudoRoot()):
+            for relationship in prim.GetRelationships():
+                targets = relationship.GetTargets()
+                if path in targets:
+                    relationship.SetTargets(
+                        [renamed if target == path else target for target in targets]
+                    )
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
         """The selected material sockets, which are the materials of the scene."""

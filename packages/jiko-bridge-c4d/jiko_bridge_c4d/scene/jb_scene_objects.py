@@ -4,6 +4,11 @@ from typing import Optional
 import c4d
 from jiko_bridge_c4d.jb_types import JbContainer, JbData, JbMaterial, JbObject, JbSceneBase
 
+# Visible states of a Cinema 4D object: shown, hidden, or whatever its parent gives it.
+VISIBLE_ON = 0
+VISIBLE_OFF = 1
+VISIBLE_DEFAULT = 2
+
 
 class JbSceneObjects(JbSceneBase):
     """Traversal and querying of Cinema 4D object hierarchies."""
@@ -18,6 +23,10 @@ class JbSceneObjects(JbSceneBase):
             result.extend(objects)
 
         return result
+
+    def clear_selection(self) -> None:
+        """Drop the selection of the document."""
+        self.source.SetActiveObject(None, c4d.SELECTION_NEW)
 
     def frame_geometry(self) -> None:
         """Move the view onto the geometry the scene currently shows."""
@@ -145,11 +154,17 @@ class JbSceneObjects(JbSceneBase):
         if element is not None:
             obj[element] = value
 
-    def set_container_visibility(self, container: c4d.BaseObject, visible: Optional[bool]) -> None:
-        """Set the editor and render visibility of the container; None inherits from the parent."""
-        mode = 2 if visible is None else int(not visible)
+    def set_container_visible(self, container: c4d.BaseObject, visible: Optional[bool]) -> None:
+        """Show a container of the solo, or hand the container back to the Assets root default."""
+        mode = VISIBLE_ON if visible else VISIBLE_DEFAULT
         container[c4d.ID_BASEOBJECT_VISIBILITY_EDITOR] = mode
         container[c4d.ID_BASEOBJECT_VISIBILITY_RENDER] = mode
+
+    def set_visible(self, obj: c4d.BaseObject, visible: Optional[bool]) -> None:
+        """Show or hide one object of the document; None hands it back to its parent."""
+        mode = VISIBLE_DEFAULT if visible is None else (VISIBLE_ON if visible else VISIBLE_OFF)
+        obj[c4d.ID_BASEOBJECT_VISIBILITY_EDITOR] = mode
+        obj[c4d.ID_BASEOBJECT_VISIBILITY_RENDER] = mode
 
     def merge_duplicates_materials(self, name: str) -> None:
         """Remap the materials Cinema 4D names 'name.1' onto 'name'."""

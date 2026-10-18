@@ -36,6 +36,12 @@ class JB_PG_SceneSettings(bpy.types.PropertyGroup):  # pylint: disable=invalid-n
         subtype="DIR_PATH",
     )
 
+    override: bpy.props.BoolProperty(  # type: ignore[valid-type]
+        name="Override",
+        description="Rebuild the assets an import depends on instead of reusing them",
+        default=False,
+    )
+
 
 class JbSettings(JbSettingsBase):
     """Wrapper for accessing Jiko Bridge addon preferences."""
@@ -55,13 +61,13 @@ class JbSettings(JbSettingsBase):
         """Return the configured export format, defaulting to FBX."""
         s = self.scene_settings
         if s is None:
-            return "fbx"
+            return self.get_defaults()["export_format"]
         return s.export_format
 
     def get_cache_path(self) -> str:
         """Root of the asset cache of the scene, the plugin temp folder by default."""
         s = self.scene_settings
-        return (s.cache_path if s is not None else "") or self.get_temp_path()
+        return (s.cache_path if s is not None else "") or self.get_defaults()["cache_path"]
 
     def set_cache_path(self, path: str) -> None:
         """Store the asset cache root on the scene."""
@@ -79,6 +85,17 @@ class JbSettings(JbSettingsBase):
         settings = self.scene_settings
         if settings is not None:
             settings.import_with_materials = enabled
+
+    def get_override(self) -> bool:
+        """Whether an import rebuilds the assets it depends on instead of reusing them."""
+        settings = self.scene_settings
+        return bool(settings and settings.override)
+
+    def set_override(self, enabled: bool) -> None:
+        """Store the dependency override toggle in the scene."""
+        settings = self.scene_settings
+        if settings is not None:
+            settings.override = enabled
 
     def get_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""

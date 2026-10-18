@@ -2,7 +2,7 @@ import bpy
 
 from .jb_commands import JbAssetExporter, JbAssetImporter, JbAssetSolo
 from .jb_settings import JbSettings, register_settings, unregister_settings
-from .jb_utils import register_keymap, unregister_keymap
+from .jb_shortcuts import register_shortcuts, unregister_shortcuts
 
 
 class JB_PT_Commands(bpy.types.Panel):  # pylint: disable=invalid-name
@@ -33,6 +33,7 @@ class JB_PT_Commands(bpy.types.Panel):  # pylint: disable=invalid-name
             box = col.box()
             box.label(text="Settings", icon="PREFERENCES")
             box.prop(settings, "import_with_materials", text="Import with materials")
+            box.prop(settings, "override", text="Override dependencies")
             box.prop(settings, "export_format", text="Export Format")
 
 
@@ -124,7 +125,7 @@ def register():
     for cls in operator_classes:
         bpy.utils.register_class(cls)
 
-    register_keymap()
+    register_shortcuts()
     register_settings()
 
 
@@ -133,5 +134,5 @@ def unregister():
     for cls in reversed(operator_classes):
         bpy.utils.unregister_class(cls)
 
-    unregister_keymap()
+    unregister_shortcuts()
     unregister_settings()

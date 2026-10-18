@@ -1,4 +1,5 @@
 import c4d
+from jiko_bridge_c4d.jb_shortcuts import register_shortcuts
 from jiko_bridge_c4d.ui.jb_ui_commands import JbUiCommands
 
 JIKO_BRIDGE_ID = 1096086
@@ -24,17 +25,18 @@ def registerJikoBridge() -> None:  # pylint: disable=invalid-name
 
     Called once by the ``jiko_bridge_c4d.pyp`` entry point on plugin load.
     """
-    if c4d.plugins.FindPlugin(JIKO_BRIDGE_ID, c4d.PLUGINTYPE_COMMAND):
-        return
+    if not c4d.plugins.FindPlugin(JIKO_BRIDGE_ID, c4d.PLUGINTYPE_COMMAND):
+        try:
+            c4d.plugins.RegisterCommandPlugin(
+                id=JIKO_BRIDGE_ID,
+                str=JIKO_BRIDGE_NAME,
+                info=0,
+                help=JIKO_BRIDGE_HELP,
+                dat=JikoBridge(),
+                icon=None,
+            )
+        except (TypeError, RuntimeError, ValueError) as e:
+            print(f"Failed to register Jiko Bridge plugin: {e}")
+            return
 
-    try:
-        c4d.plugins.RegisterCommandPlugin(
-            id=JIKO_BRIDGE_ID,
-            str=JIKO_BRIDGE_NAME,
-            info=0,
-            help=JIKO_BRIDGE_HELP,
-            dat=JikoBridge(),
-            icon=None,
-        )
-    except (TypeError, RuntimeError, ValueError) as e:
-        print(f"Failed to register Jiko Bridge plugin: {e}")
+    register_shortcuts(JIKO_BRIDGE_ID)

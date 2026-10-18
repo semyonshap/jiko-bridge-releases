@@ -6,15 +6,14 @@ from pathlib import Path
 from typing import Generic, List, cast
 
 from ..api import JbAPI
-from ..contracts import (
+from ..contracts.jb_scene import (
     JbContainerT,
     JbMaterialT,
     JbMatrixT,
     JbObjectT,
     JbSceneABC,
-    JbSettingsABC,
-    JbSourceT,
 )
+from ..contracts.jb_settings import JbSettingsABC, JbSourceT
 from ..logger import get_logger
 from ..models import AssetFile, AssetModel
 

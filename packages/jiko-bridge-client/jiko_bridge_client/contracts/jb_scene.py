@@ -1,17 +1,13 @@
 from __future__ import annotations
 
 import hashlib
-import json
-import os
-import tempfile
-import uuid
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from logging import Logger
 from typing import Any, Generator, Generic, List, Optional, TypeAlias, TypeVar, cast
 
-from .logger import get_logger, log_not_implemented
-from .models import AssetFile, AssetModel
+from ..logger import get_logger, log_not_implemented
+from ..models import AssetFile, AssetModel
 
 # pylint: disable=unused-argument
 
@@ -26,94 +22,6 @@ JbMaterialT = TypeVar("JbMaterialT")
 
 # Exported file: its path and the metres in one of its units.
 JbExportResult: TypeAlias = Optional[tuple[str, float]]
-
-
-class JbSettingsABC(ABC, Generic[JbSourceT]):
-    """Abstract base class for per-scene settings storage.
-
-    Besides the general plugin settings it stores the solo history as opaque
-    key lists: the storage is DCC-specific, the semantics are not.
-    """
-
-    @abstractmethod
-    def __init__(self, source: JbSourceT) -> None: ...
-
-    def get_temp_path(self) -> str:
-        """Folder for the files the plugin writes while it works, shared by every DCC."""
-        return os.getenv("JIKO_BRIDGE_CACHE") or os.path.join(tempfile.gettempdir(), "jiko_bridge")
-
-    @abstractmethod
-    def get_cache_path(self) -> str:
-        """Return the root of the asset cache of the scene."""
-        log_not_implemented(contract_logger)
-        return self.get_temp_path()
-
-    @abstractmethod
-    def set_cache_path(self, _path: str) -> None:
-        """Store the root of the asset cache."""
-        log_not_implemented(contract_logger)
-
-    def ensure_cache_path(self) -> str:
-        """Cache root of the scene, created on disk when it is still missing."""
-        path = self.get_cache_path()
-        if path:
-            os.makedirs(path, exist_ok=True)
-        return path
-
-    def get_cache_file(self, ext: str) -> str:
-        """Unique path of a temporary file with the given extension, inside the cache."""
-        return os.path.join(self.ensure_cache_path(), f"tmp_{uuid.uuid4().hex}.{ext}")
-
-    @abstractmethod
-    def get_export_format(self) -> str:
-        """Return the current export format (e.g. 'fbx', 'abc')."""
-        log_not_implemented(contract_logger)
-        return ""
-
-    @abstractmethod
-    def get_import_with_materials(self) -> bool:
-        """Whether model import also resolves and imports the objects' materials."""
-        log_not_implemented(contract_logger)
-        return False
-
-    @abstractmethod
-    def set_import_with_materials(self, enabled: bool) -> None:
-        """Store whether model import also imports materials."""
-        log_not_implemented(contract_logger)
-
-    def get_convert_space(self) -> bool:
-        """Whether an imported file is converted to the scene units and up axis."""
-        return False
-
-    def set_convert_space(self, enabled: bool) -> None:
-        """Store whether an imported file is converted to the scene units and up axis."""
-
-    @abstractmethod
-    def get_solo(self) -> list[list[str]]:
-        """Return the stored solo selections, newest first."""
-        log_not_implemented(contract_logger)
-        return []
-
-    @abstractmethod
-    def set_solo(self, entries: list[list[str]]) -> None:
-        """Replace the stored solo selections with the given entries, newest first."""
-        log_not_implemented(contract_logger)
-
-    @staticmethod
-    def encode_solo(keys: list[str]) -> str:
-        """Encode one solo selection as a single storable string."""
-        return json.dumps([str(key) for key in keys])
-
-    @staticmethod
-    def decode_solo(state: str) -> list[str]:
-        """Decode one stored solo selection, empty when it is missing or malformed."""
-        try:
-            keys = json.loads(state or "")
-        except (TypeError, ValueError):
-            return []
-        if not isinstance(keys, list):
-            return []
-        return [str(key) for key in keys if key]
 
 
 class JbSceneBaseABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):

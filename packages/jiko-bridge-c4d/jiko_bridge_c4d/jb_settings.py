@@ -18,9 +18,11 @@ class JbSettings(JbSettingsBase):
     _SETTING_IMPORT_WITH_MATERIALS = 1057235
     _SETTING_CONVERT_SPACE = 1057236
     _SETTING_CACHE_PATH = 1057237
+    _SETTING_OVERRIDE = 1057238
 
     def __init__(self, doc: c4d.documents.BaseDocument):
         self._doc = doc
+        self._defaults = self.get_defaults()
 
     def _get_container(self) -> c4d.BaseContainer:
         return self._doc.GetDataInstance().GetContainer(self._SETTINGS_ID)
@@ -31,12 +33,15 @@ class JbSettings(JbSettingsBase):
     def get_export_format(self) -> str:
         """Return the export format stored in the document."""
         bc = self._get_container()
-        index = bc.GetInt32(self._SETTING_EXPORT_FORMAT, 0)
+        default = COMBO_OPTIONS_EXPORT_FORMAT.index(self._defaults["export_format"])
+        index = bc.GetInt32(self._SETTING_EXPORT_FORMAT, default)
         return COMBO_OPTIONS_EXPORT_FORMAT[index]
 
     def get_cache_path(self) -> str:
         """Return the asset cache root of the document, the plugin temp folder by default."""
-        return self._get_container().GetString(self._SETTING_CACHE_PATH) or self.get_temp_path()
+        return self._get_container().GetString(self._SETTING_CACHE_PATH) or self._defaults[
+            "cache_path"
+        ]
 
     def set_cache_path(self, path: str) -> None:
         """Store the asset cache root in the document."""
@@ -52,7 +57,8 @@ class JbSettings(JbSettingsBase):
 
     def get_import_with_materials(self) -> bool:
         """Whether geometry import also imports materials, disabled by default."""
-        return self._get_container().GetBool(self._SETTING_IMPORT_WITH_MATERIALS, False)
+        default = self._defaults["import_with_materials"]
+        return self._get_container().GetBool(self._SETTING_IMPORT_WITH_MATERIALS, default)
 
     def set_import_with_materials(self, enabled: bool) -> None:
         """Store the material import toggle in the document."""
@@ -62,12 +68,23 @@ class JbSettings(JbSettingsBase):
 
     def get_convert_space(self) -> bool:
         """Whether imported files are converted to the document units and Y up axis."""
-        return self._get_container().GetBool(self._SETTING_CONVERT_SPACE, True)
+        default = self._defaults["convert_space"]
+        return self._get_container().GetBool(self._SETTING_CONVERT_SPACE, default)
 
     def set_convert_space(self, enabled: bool) -> None:
         """Store the import conversion toggle in the document."""
         bc = self._get_container()
         bc.SetBool(self._SETTING_CONVERT_SPACE, enabled)
+        self._save_container(bc)
+
+    def get_override(self) -> bool:
+        """Whether an import rebuilds the assets it depends on instead of reusing them."""
+        return self._get_container().GetBool(self._SETTING_OVERRIDE, self._defaults["override"])
+
+    def set_override(self, enabled: bool) -> None:
+        """Store the dependency override toggle in the document."""
+        bc = self._get_container()
+        bc.SetBool(self._SETTING_OVERRIDE, enabled)
         self._save_container(bc)
 
     def get_solo(self) -> list[list[str]]:

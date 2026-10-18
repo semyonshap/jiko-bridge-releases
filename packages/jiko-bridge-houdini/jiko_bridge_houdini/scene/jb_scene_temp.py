@@ -7,7 +7,7 @@ from typing import Generator, Optional
 import hou
 from jiko_bridge_houdini.jb_types import JbContainer
 from jiko_bridge_houdini.scene.jb_scene_container import JbSceneContainer
-from pxr import Tf, Usd, UsdGeom, UsdShade
+from pxr import Usd, UsdGeom
 
 
 class JbSceneTemp(JbSceneContainer):
@@ -85,26 +85,4 @@ class JbSceneTemp(JbSceneContainer):
         for prim in roots:
             target = container.DefinePrim(f"{parent}/{prim.GetName()}")
             self.usd_scene.reference(target, source, str(prim.GetPath()))
-            self.create_sockets(target)
-
-    def create_sockets(self, root: Usd.Prim) -> None:
-        """Bind the geometry of a container to one placeholder material per name it asks for."""
-        stage = root.GetStage()
-        scope = f"{self.usd_scene.container_root(stage)}/materials"
-        UsdGeom.Scope.Define(stage, scope)
-        for mesh in Usd.PrimRange(root):
-            if not mesh.IsA("Mesh") or mesh.IsInstanceProxy():
-                continue
-            subsets = self.usd_scene.subsets(mesh)
-            targets: dict[str, list[Usd.Prim]] = {}
-            if subsets:
-                targets = {subset.GetName(): [subset] for subset in subsets}
-            else:
-                bound, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
-                if bound:
-                    targets = {bound.GetPrim().GetName(): [mesh]}
-            for name, bound_prims in targets.items():
-                path = f"{scope}/{Tf.MakeValidIdentifier(name)}"
-                material = UsdShade.Material.Define(stage, path)
-                for target in bound_prims:
-                    UsdShade.MaterialBindingAPI.Apply(target).Bind(material)
+            self.usd_scene.create_material_placeholder(target)

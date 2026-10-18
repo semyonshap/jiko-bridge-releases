@@ -11,7 +11,7 @@ Code by Semyon Shapoval, 2026
 
 from .api import DEFAULT_PORT, JbAPI
 from .commands import JbAssetExporterABC, JbAssetImporterABC, JbAssetSoloABC
-from .contracts import (
+from .contracts.jb_scene import (
     JbContainerT,
     JbExportResult,
     JbMaterialImporterABC,
@@ -25,9 +25,9 @@ from .contracts import (
     JbSceneHostABC,
     JbSceneInstancesABC,
     JbSceneObjectsABC,
-    JbSettingsABC,
     JbSourceT,
 )
+from .contracts.jb_settings import JbSettingsABC
 from .logger import JB_ENV, get_logger, log_not_implemented
 from .models import AssetFile, AssetModel, JbPlaceholderInfo, PropertyValue
 

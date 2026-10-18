@@ -4,15 +4,14 @@ from abc import ABC
 from logging import Logger
 from typing import Generic
 
-from ..contracts import (
+from ..contracts.jb_scene import (
     JbContainerT,
     JbMaterialT,
     JbMatrixT,
     JbObjectT,
     JbSceneABC,
-    JbSettingsABC,
-    JbSourceT,
 )
+from ..contracts.jb_settings import JbSettingsABC, JbSourceT
 from ..logger import get_logger
 
 

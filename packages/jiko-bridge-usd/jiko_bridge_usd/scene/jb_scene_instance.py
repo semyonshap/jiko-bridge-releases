@@ -3,11 +3,11 @@
 from typing import Optional
 
 from jiko_bridge_usd.jb_types import JbObject
-from jiko_bridge_usd.scene.jb_scene_container import JbSceneContainer
+from jiko_bridge_usd.scene.jb_scene_temp import JbSceneTemp
 from pxr import Gf, Usd, UsdGeom
 
 
-class JbSceneInstance(JbSceneContainer):
+class JbSceneInstance(JbSceneTemp):
     """USD implementation of instance operations."""
 
     def instances_path(self, root: str) -> str:

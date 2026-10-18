@@ -9,12 +9,6 @@ from jiko_bridge_houdini.jb_utils import absolute_path
 
 SESSION_KEY = "jiko_bridge"
 
-DEFAULTS = {
-    "export_format": "fbx",
-    "import_with_materials": False,
-    "convert_space": True,
-}
-
 
 def _session():
     """Session module of the current hip, which the Houdini stubs do not declare."""
@@ -26,9 +20,8 @@ class JbSettings(JbSettingsBase):
 
     def __init__(self, _source: JbSource | None = None):
         self.logger = get_logger(__name__)
-        for key, value in DEFAULTS.items():
+        for key, value in self.get_defaults().items():
             self.values.setdefault(key, value)
-        self.values.setdefault("cache_path", self.get_temp_path())
 
     @property
     def values(self) -> dict:
@@ -78,6 +71,14 @@ class JbSettings(JbSettingsBase):
     def set_convert_space(self, enabled: bool) -> None:
         """Store the conversion toggle."""
         self.set("convert_space", bool(enabled))
+
+    def get_override(self) -> bool:
+        """Whether an import rebuilds the assets it depends on instead of reusing them."""
+        return bool(self.get("override"))
+
+    def set_override(self, enabled: bool) -> None:
+        """Store the dependency override toggle."""
+        self.set("override", bool(enabled))
 
     def get_solo(self) -> list[list[str]]:
         """Return the stored solo selections, newest first."""

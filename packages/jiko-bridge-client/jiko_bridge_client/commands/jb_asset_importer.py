@@ -5,15 +5,14 @@ from logging import Logger
 from typing import Generic, List, cast
 
 from ..api import JbAPI
-from ..contracts import (
+from ..contracts.jb_scene import (
     JbContainerT,
     JbMaterialT,
     JbMatrixT,
     JbObjectT,
     JbSceneABC,
-    JbSettingsABC,
-    JbSourceT,
 )
+from ..contracts.jb_settings import JbSettingsABC, JbSourceT
 from ..logger import get_logger
 from ..models import AssetFile, AssetModel
 
@@ -170,7 +169,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self.scene.cleanup_container(container)
         if self.settings.get_import_with_materials():
             for asset in self._collect_assets(objects):
-                if self._resolve_container(asset) is None:
+                if self.settings.get_override() or self._resolve_container(asset) is None:
                     self._import_asset(asset)
 
     def _resolve_asset(self, name: str, search: bool = True) -> AssetModel | None:
@@ -203,7 +202,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         """Instance the asset a placeholder asks for, importing it when it is missing."""
         if not asset_model.files_of("model"):
             return
-        if self._resolve_container(asset_model) is None:
+        if self.settings.get_override() or self._resolve_container(asset_model) is None:
             self._import_asset(asset_model)
         asset_container = self._containers.get(asset_model.scene_key)
         if asset_container is None or self.scene.is_equal_container(asset_container, container):

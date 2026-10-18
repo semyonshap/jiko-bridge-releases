@@ -8,6 +8,7 @@ IDC_SETTINGS_OK = 3002
 IDC_SETTINGS_CANCEL = 3003
 IDC_SETTINGS_IMPORT_WITH_MATERIALS = 3004
 IDC_SETTINGS_CONVERT_SPACE = 3005
+IDC_SETTINGS_OVERRIDE = 3006
 
 
 # pylint: disable=invalid-name, missing-function-docstring
@@ -30,6 +31,7 @@ class JbUiSettings(c4d.gui.GeDialog):
             IDC_SETTINGS_IMPORT_WITH_MATERIALS, c4d.BFH_LEFT, 0, 0, name="Import with materials"
         )
         self.AddCheckbox(IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space")
+        self.AddCheckbox(IDC_SETTINGS_OVERRIDE, c4d.BFH_LEFT, 0, 0, name="Override dependencies")
 
         self.AddStaticText(0, c4d.BFH_LEFT, 0, 0, name="Export Format:")
         self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT, 0, 0)
@@ -49,6 +51,7 @@ class JbUiSettings(c4d.gui.GeDialog):
     def InitValues(self):
         self.SetBool(IDC_SETTINGS_IMPORT_WITH_MATERIALS, self._settings.get_import_with_materials())
         self.SetBool(IDC_SETTINGS_CONVERT_SPACE, self._settings.get_convert_space())
+        self.SetBool(IDC_SETTINGS_OVERRIDE, self._settings.get_override())
         index = COMBO_OPTIONS_EXPORT_FORMAT.index(self._settings.get_export_format())
         self.SetInt32(IDC_SETTINGS_COMBO, index)
         return True
@@ -59,6 +62,7 @@ class JbUiSettings(c4d.gui.GeDialog):
                 self.GetBool(IDC_SETTINGS_IMPORT_WITH_MATERIALS)
             )
             self._settings.set_convert_space(self.GetBool(IDC_SETTINGS_CONVERT_SPACE))
+            self._settings.set_override(self.GetBool(IDC_SETTINGS_OVERRIDE))
             self._settings.set_export_format(self.GetInt32(IDC_SETTINGS_COMBO))
             self.Close()
         elif cmd_id == IDC_SETTINGS_CANCEL:

@@ -1,8 +1,6 @@
 """USD asset containers: cache layers, metadata and material bindings."""
 
 import os
-from contextlib import contextmanager
-from typing import Generator, cast
 
 from jiko_bridge_client import AssetModel
 from jiko_bridge_usd.jb_types import JbContainer, JbObject
@@ -89,34 +87,11 @@ class JbSceneContainer(JbSceneAsset):
         layer = Sdf.Layer.FindOrOpen(path)
         return Usd.Stage.Open(layer) if layer is not None else None
 
-    @contextmanager
-    def temp_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
-        """Author into one named layer of an asset, then return to its root layer."""
-        stage = self.create_container(asset)
-        root = stage.GetRootLayer()
-        path = os.path.join(os.path.dirname(root.identifier), file_name).replace("\\", "/")
-        layer = Sdf.Layer.Find(path)
-        if layer is None:
-            layer = (
-                Sdf.Layer.FindOrOpen(path) if os.path.isfile(path) else Sdf.Layer.CreateNew(path)
-            )
-        if layer is None:
-            raise RuntimeError(f"Cannot open asset layer: {path}")
-        sub_layers = cast(list[str], root.subLayerPaths)
-        if file_name not in sub_layers:
-            sub_layers.append(file_name)
-        target = stage.GetEditTarget()
-        stage.SetEditTarget(Usd.EditTarget(layer))
-        try:
-            yield stage
-        finally:
-            stage.SetEditTarget(target)
-
     def prepare_material(self, material: JbObject, asset: AssetModel) -> None:
         """Name the material after its asset and store the asset on the socket."""
+        self.write_asset(material, asset)
         if not AssetModel.from_string(material.GetName()):
             self.rename_object(material, asset.scene_key)
-        self.write_asset(material, asset)
 
     def bind_materials(self, container: JbContainer) -> None:
         """Point every placeholder material of one container at the material it names."""

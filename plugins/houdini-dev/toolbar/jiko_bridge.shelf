@@ -54,7 +54,7 @@ except Exception:
     print("[jiko-bridge-dev] reload failed; keeping previous modules")
 else:
     try:
-        jiko_bridge_houdini.install_hotkeys()
+        jiko_bridge_houdini.register_shortcuts()
     except Exception:
         traceback.print_exc()
     print(f"[jiko-bridge-dev] reloaded {jiko_bridge_houdini.__file__}")

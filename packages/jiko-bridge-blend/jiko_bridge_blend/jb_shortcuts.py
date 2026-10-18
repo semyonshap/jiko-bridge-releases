@@ -1,10 +1,12 @@
+"""Keyboard shortcuts the plugin installs at startup."""
+
 import bpy
 
 addon_keymaps: list = []
 
 
-def register_keymap():
-    """Register keymap"""
+def register_shortcuts() -> None:
+    """Bind the pie menu to its key in the 3D View."""
     wm = bpy.context.window_manager
     if not wm:
         return
@@ -32,8 +34,8 @@ def register_keymap():
         addon_keymaps.append((km, kmi))
 
 
-def unregister_keymap():
-    """Unregister keymap"""
+def unregister_shortcuts() -> None:
+    """Remove the keymap entries the plugin has added."""
     for km, kmi in addon_keymaps:
         km.keymap_items.remove(kmi)
     addon_keymaps.clear()

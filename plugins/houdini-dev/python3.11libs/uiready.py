@@ -15,7 +15,7 @@ print("[jiko-bridge-dev] sources:", [p for p in sys.path if p.startswith(PACKAGE
 import hou
 import jiko_bridge_houdini
 
-jiko_bridge_houdini.install_hotkeys()
+jiko_bridge_houdini.register_shortcuts()
 print(
     "[jiko-bridge-dev] hotkeys:",
     hou.hotkeys.assignments("h.pane.wsheet", "h.pane.wsheet.radial:jiko_bridge"),

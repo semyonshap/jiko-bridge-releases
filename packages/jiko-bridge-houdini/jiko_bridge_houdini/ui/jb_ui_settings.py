@@ -21,6 +21,8 @@ class JbUiSettings(QtWidgets.QDialog):
         self.import_with_materials.setChecked(settings.get_import_with_materials())
         self.convert_space = QtWidgets.QCheckBox()
         self.convert_space.setChecked(settings.get_convert_space())
+        self.override = QtWidgets.QCheckBox()
+        self.override.setChecked(settings.get_override())
         self.cache_path = QtWidgets.QLineEdit(str(settings.get("cache_path")))
         browse = QtWidgets.QPushButton("...")
         browse.setFixedWidth(32)
@@ -32,6 +34,7 @@ class JbUiSettings(QtWidgets.QDialog):
         layout.addRow("Export format", self.export_format)
         layout.addRow("Import with materials", self.import_with_materials)
         layout.addRow("Convert units", self.convert_space)
+        layout.addRow("Override dependencies", self.override)
         layout.addRow("Cache path", cache_row)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
@@ -53,5 +56,6 @@ class JbUiSettings(QtWidgets.QDialog):
         self.settings.set_export_format(self.export_format.currentText())
         self.settings.set_import_with_materials(self.import_with_materials.isChecked())
         self.settings.set_convert_space(self.convert_space.isChecked())
+        self.settings.set_override(self.override.isChecked())
         self.settings.set_cache_path(self.cache_path.text())
         super().accept()

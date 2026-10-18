@@ -15,9 +15,7 @@ class JbSceneContainer(JbSceneObjects):
         index = layer_index(self.source, target) if target else None
         if index is not None:
             set_layer_enabled(self.source, index, False)
-        layer = container.GetRootLayer()
-        layer.Clear()
-        self.usd_scene.set_layer_metrics(layer)
+        self.usd_scene.clear_container(container)
 
     def attach_container(self, container) -> None:
         """Sublayer one container into the scene node, or turn its entry back on."""

@@ -60,6 +60,10 @@ class JbSceneContainer(JbSceneAsset):
             container.objects.unlink(obj)
             bpy.data.objects.remove(obj, do_unlink=True)
 
+    def prepare_material(self, material, asset) -> None:
+        if not AssetModel.from_string(material.name):
+            self.rename_object(material, asset.scene_key)
+
     def cleanup_container(self, container) -> None:
         for obj in list(container.objects):
             if obj.type == "EMPTY" and obj.instance_type != "COLLECTION" and not obj.children:

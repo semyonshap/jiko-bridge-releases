@@ -7,6 +7,7 @@ import os
 from jiko_bridge_client import AssetFile, AssetModel, get_logger
 from jiko_bridge_usd.jb_types import JbMaterialImporterBase
 from jiko_bridge_usd.materials.jb_x_node_material import JbXNodeMaterial
+from jiko_bridge_usd.scene.jb_scene import JbScene
 from pxr import Tf, UsdGeom, UsdShade
 
 material_import_logger = get_logger(__name__)
@@ -20,7 +21,7 @@ def _source_path(path: str | None) -> str:
 class JbMaterialImporter(JbMaterialImporterBase):
     """Use USD shader prims instead of constructing a DCC node network."""
 
-    def __init__(self, source, scene):
+    def __init__(self, source, scene: JbScene):
         self.source = source
         self.scene = scene
         self._standard = JbXNodeMaterial()
@@ -41,7 +42,7 @@ class JbMaterialImporter(JbMaterialImporterBase):
             material_import_logger.warning("Unsupported material channel: %s", channel)
             return None
 
-        with self.scene.layer_source(asset, "mtl.usd") as stage:
+        with self.scene.temp_source(asset, "mtl.usd") as stage:
             name = asset.scene_key
             scope = stage.GetDefaultPrim().GetPath().AppendChild("materials")
             UsdGeom.Scope.Define(stage, scope)

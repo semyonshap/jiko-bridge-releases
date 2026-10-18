@@ -100,8 +100,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
                 if asset is None:
                     continue
                 assets.append(asset)
-                if not AssetModel.from_string(name):
-                    self.scene.rename_object(material, asset.scene_key)
+                self.scene.prepare_material(material, asset)
         elif objects is not None:
             return assets
         elif containers:

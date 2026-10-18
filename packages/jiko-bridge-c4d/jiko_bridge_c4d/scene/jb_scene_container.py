@@ -84,3 +84,8 @@ class JbSceneContainer(JbSceneAsset):
         """Unified API: remove all children from asset null."""
         for child in container.GetChildren():
             child.Remove()
+
+    def prepare_material(self, material, asset) -> None:
+        """Name the material after its asset, so the import reuses it."""
+        if not AssetModel.from_string(material.GetName()):
+            self.rename_object(material, asset.scene_key)

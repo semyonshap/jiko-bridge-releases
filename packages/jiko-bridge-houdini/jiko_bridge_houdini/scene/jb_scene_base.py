@@ -69,6 +69,10 @@ class JbSceneBase(JbSceneContract):
         """Store the asset in the custom properties of the given scene data."""
         self.usd_scene.write_asset(data, asset, file)
 
+    def prepare_material(self, material, asset) -> None:
+        """Give a resolved material its asset."""
+        self.usd_scene.prepare_material(material, asset)
+
     def get_container(self, asset):
         """Get the container of the given asset, once it already holds its model."""
         return self.usd_scene.get_container(asset)

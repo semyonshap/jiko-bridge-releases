@@ -305,6 +305,12 @@ class JbSceneContainersABC(
             self.write_asset(dst, asset)
 
     @abstractmethod
+    def prepare_material(self, material: JbMaterialT, asset: AssetModel) -> None:
+        """Give a resolved material its asset."""
+        log_not_implemented(self.logger)
+        return None
+
+    @abstractmethod
     def get_container_from_data(self, data: JbContainerT | JbObjectT) -> Optional[JbContainerT]:
         """Return the container the given scene data stands for, itself when it already is one.
 
@@ -321,6 +327,11 @@ class JbSceneContainersABC(
             if container is not None:
                 found.setdefault(self.container_key(container), container)
         return list(found.values())
+
+    @abstractmethod
+    def clear_container(self, container: JbContainerT) -> None:
+        """Remove all objects from the container."""
+        log_not_implemented(self.logger)
 
     def cleanup_container(self, container: JbContainerT) -> None:
         """Remove the empty objects a container keeps after resolving its placeholders."""
@@ -390,11 +401,6 @@ class JbSceneHostABC(
     @abstractmethod
     def move_objects_to_container(self, objects: list[JbObjectT], container: JbContainerT) -> None:
         """Move objects into target collection."""
-        log_not_implemented(self.logger)
-
-    @abstractmethod
-    def clear_container(self, container: JbContainerT) -> None:
-        """Remove all objects from the container."""
         log_not_implemented(self.logger)
 
     @abstractmethod

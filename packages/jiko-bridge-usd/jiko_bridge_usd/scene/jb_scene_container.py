@@ -57,6 +57,12 @@ class JbSceneContainer(JbSceneAsset):
         self.write_asset(container, asset, file)
         return container
 
+    def clear_container(self, container: JbContainer) -> None:
+        """Empty the root layer of one container and restore the metrics clearing drops."""
+        layer = container.GetRootLayer()
+        layer.Clear()
+        self.set_layer_metrics(layer)
+
     def get_container_from_data(self, data) -> JbContainer | None:
         if isinstance(data, JbContainer):
             return data
@@ -83,9 +89,11 @@ class JbSceneContainer(JbSceneAsset):
         layer = Sdf.Layer.FindOrOpen(path)
         return Usd.Stage.Open(layer) if layer is not None else None
 
-    def asset_layer(self, asset: AssetModel, file_name: str) -> Sdf.Layer:
-        """One named layer of an asset, kept next to the root layer of that asset."""
-        root = self.create_container(asset).GetRootLayer()
+    @contextmanager
+    def temp_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
+        """Author into one named layer of an asset, then return to its root layer."""
+        stage = self.create_container(asset)
+        root = stage.GetRootLayer()
         path = os.path.join(os.path.dirname(root.identifier), file_name).replace("\\", "/")
         layer = Sdf.Layer.Find(path)
         if layer is None:
@@ -97,18 +105,18 @@ class JbSceneContainer(JbSceneAsset):
         sub_layers = cast(list[str], root.subLayerPaths)
         if file_name not in sub_layers:
             sub_layers.append(file_name)
-        return layer
-
-    @contextmanager
-    def layer_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
-        """Author into one named layer of an asset, then return to its root layer."""
-        stage = self.create_container(asset)
         target = stage.GetEditTarget()
-        stage.SetEditTarget(Usd.EditTarget(self.asset_layer(asset, file_name)))
+        stage.SetEditTarget(Usd.EditTarget(layer))
         try:
             yield stage
         finally:
             stage.SetEditTarget(target)
+
+    def prepare_material(self, material: JbObject, asset: AssetModel) -> None:
+        """Name the material after its asset and store the asset on the socket."""
+        if not AssetModel.from_string(material.GetName()):
+            self.rename_object(material, asset.scene_key)
+        self.write_asset(material, asset)
 
     def bind_materials(self, container: JbContainer) -> None:
         """Point every placeholder material of one container at the material it names."""

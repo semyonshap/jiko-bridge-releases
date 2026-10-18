@@ -29,6 +29,13 @@ class JB_PG_SceneSettings(bpy.types.PropertyGroup):  # pylint: disable=invalid-n
         default="fbx",
     )
 
+    cache_path: bpy.props.StringProperty(  # type: ignore[valid-type]
+        name="Cache path",
+        description="Folder for the temporary files written while exporting",
+        default="",
+        subtype="DIR_PATH",
+    )
+
 
 class JbSettings(JbSettingsBase):
     """Wrapper for accessing Jiko Bridge addon preferences."""
@@ -50,6 +57,17 @@ class JbSettings(JbSettingsBase):
         if s is None:
             return "fbx"
         return s.export_format
+
+    def get_cache_path(self) -> str:
+        """Root of the asset cache of the scene, the plugin temp folder by default."""
+        s = self.scene_settings
+        return (s.cache_path if s is not None else "") or self.get_temp_path()
+
+    def set_cache_path(self, path: str) -> None:
+        """Store the asset cache root on the scene."""
+        s = self.scene_settings
+        if s is not None:
+            s.cache_path = path
 
     def get_import_with_materials(self) -> bool:
         """Whether geometry import also imports materials, disabled by default."""

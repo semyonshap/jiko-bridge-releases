@@ -2,16 +2,15 @@
 
 import os
 from contextlib import contextmanager
-from typing import Generator, Optional, cast
+from typing import Generator, Optional
 
 import hou
-from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_types import JbContainer
-from jiko_bridge_houdini.scene.jb_scene_instance import JbSceneInstance
-from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
+from jiko_bridge_houdini.scene.jb_scene_container import JbSceneContainer
+from pxr import Tf, Usd, UsdGeom, UsdShade
 
 
-class JbSceneTemp(JbSceneInstance):
+class JbSceneTemp(JbSceneContainer):
     """Houdini implementation of temp operations."""
 
     _temp: Optional[Usd.Stage]
@@ -32,40 +31,13 @@ class JbSceneTemp(JbSceneInstance):
             raise hou.NodeError("A model import needs a temporary scene.")
         return self._cameras
 
-    def asset_layer(self, asset: AssetModel, file_name: str) -> Sdf.Layer:
-        """One named layer of an asset, kept next to the root layer of that asset."""
-        root = self.create_container(asset).GetRootLayer()
-        path = os.path.join(os.path.dirname(root.identifier), file_name).replace("\\", "/")
-        layer = Sdf.Layer.Find(path)
-        if layer is None:
-            layer = (
-                Sdf.Layer.FindOrOpen(path) if os.path.isfile(path) else Sdf.Layer.CreateNew(path)
-            )
-        if layer is None:
-            raise hou.NodeError(f"Cannot open asset layer: {path}")
-        sub_layers = cast(list[str], root.subLayerPaths)
-        if file_name not in sub_layers:
-            sub_layers.append(file_name)
-        return layer
-
-    @contextmanager
-    def layer_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
-        """Author into one named layer of an asset, then return to its root layer."""
-        stage = self.create_container(asset)
-        target = stage.GetEditTarget()
-        stage.SetEditTarget(Usd.EditTarget(self.asset_layer(asset, file_name)))
-        try:
-            yield stage
-        finally:
-            stage.SetEditTarget(target)
-
     @contextmanager
     def temp_source(self, debug: bool = False) -> Generator[Usd.Stage, None, None]:
         """Swap in the isolated in-memory stage one model file is converted in."""
         self._temp = Usd.Stage.CreateInMemory()
         self._cameras = Usd.Stage.CreateInMemory()
         self._temp_layer = None
-        self._set_layer_metrics(self._cameras.GetRootLayer())
+        self.usd_scene.set_layer_metrics(self._cameras.GetRootLayer())
         try:
             yield self._temp
         finally:
@@ -112,18 +84,18 @@ class JbSceneTemp(JbSceneInstance):
         UsdGeom.Scope.Define(container, parent)
         for prim in roots:
             target = container.DefinePrim(f"{parent}/{prim.GetName()}")
-            self.reference(target, source, str(prim.GetPath()))
+            self.usd_scene.reference(target, source, str(prim.GetPath()))
             self.create_sockets(target)
 
     def create_sockets(self, root: Usd.Prim) -> None:
         """Bind the geometry of a container to one placeholder material per name it asks for."""
         stage = root.GetStage()
-        scope = f"{self.container_root(stage)}/materials"
+        scope = f"{self.usd_scene.container_root(stage)}/materials"
         UsdGeom.Scope.Define(stage, scope)
         for mesh in Usd.PrimRange(root):
             if not mesh.IsA("Mesh") or mesh.IsInstanceProxy():
                 continue
-            subsets = self._subsets(mesh)
+            subsets = self.usd_scene.subsets(mesh)
             targets: dict[str, list[Usd.Prim]] = {}
             if subsets:
                 targets = {subset.GetName(): [subset] for subset in subsets}

@@ -13,8 +13,8 @@ class JbMaterialImporter(JbMaterialImporterBase):
     """Material importer that handles Blender materials."""
 
     def __init__(self, source, scene):
-        self.scene = scene
         self.source = source
+        self.scene = scene
         self._standard = JbStandardNodeMaterial()
 
     def get_material_name(self, material):

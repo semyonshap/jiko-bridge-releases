@@ -1,6 +1,6 @@
 """The asset a container or prim of a USD scene stands for."""
 
-from jiko_bridge_client import AssetModel
+from jiko_bridge_client import AssetModel, JbSettingsABC
 from jiko_bridge_usd.jb_types import JbContainer, JbData, JbObject
 from jiko_bridge_usd.scene.jb_scene_objects import JbSceneObjects
 from pxr import Sdf, UsdGeom
@@ -8,6 +8,25 @@ from pxr import Sdf, UsdGeom
 
 class JbSceneAsset(JbSceneObjects):
     """Reading and writing the asset of a container or of a single prim."""
+
+    settings: JbSettingsABC
+
+    def asset_cache_file(self, asset: AssetModel) -> str | None:
+        """Cache layer path of an asset under the cache root of this scene."""
+        base = self.settings.get_cache_path()
+        if not (base and asset.pack_name and asset.asset_name):
+            return None
+        return "/".join(
+            part
+            for part in (
+                base.rstrip("/"),
+                asset.vault_name,
+                asset.scene_key,
+                "usd",
+                f"{asset.asset_name}.usd",
+            )
+            if part
+        )
 
     def asset_of(self, data: JbData) -> AssetModel | None:
         """The asset stored on this exact scene data, read off the prim it stands for."""

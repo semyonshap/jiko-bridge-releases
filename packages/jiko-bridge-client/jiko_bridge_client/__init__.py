@@ -19,10 +19,16 @@ from .contracts import (
     JbMatrixT,
     JbObjectT,
     JbSceneABC,
+    JbSceneBaseABC,
+    JbSceneContainersABC,
+    JbSceneFileABC,
+    JbSceneHostABC,
+    JbSceneInstancesABC,
+    JbSceneObjectsABC,
     JbSettingsABC,
     JbSourceT,
 )
-from .logger import JB_ENV, get_logger
+from .logger import JB_ENV, get_logger, log_not_implemented
 from .models import AssetFile, AssetModel, JbPlaceholderInfo, PropertyValue
 
 __version__ = "1.0.0"
@@ -39,9 +45,16 @@ __all__ = [
     "DEFAULT_PORT",
     # logging
     "get_logger",
+    "log_not_implemented",
     "JB_ENV",
     # contracts
     "JbSceneABC",
+    "JbSceneBaseABC",
+    "JbSceneObjectsABC",
+    "JbSceneContainersABC",
+    "JbSceneInstancesABC",
+    "JbSceneHostABC",
+    "JbSceneFileABC",
     "JbExportResult",
     "JbMaterialImporterABC",
     "JbSettingsABC",

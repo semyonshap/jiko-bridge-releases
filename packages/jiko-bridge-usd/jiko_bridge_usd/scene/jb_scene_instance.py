@@ -67,11 +67,3 @@ class JbSceneInstance(JbSceneContainer):
             self.container_key(container), self.container_root(container)
         )
         return instance
-
-    def replace_instances_with_placeholders(self, objects, source):
-        """Placeholder authoring is not implemented for a USD scene yet."""
-        self.logger.warning("Placeholder export is not implemented.")
-
-    def create_placeholder(self, asset_model, transform, source):
-        """Placeholder authoring is not implemented for a USD scene yet."""
-        self.logger.warning("Placeholder export is not implemented.")

@@ -1,52 +1,5 @@
-"""Import texture channels into a per-asset MaterialX USD layer."""
+"""Houdini material import, backed by the shared USD implementation."""
 
-from __future__ import annotations
+from jiko_bridge_usd.materials.jb_material_importer import JbMaterialImporter
 
-from jiko_bridge_client import AssetFile, AssetModel, get_logger
-from jiko_bridge_houdini.jb_types import (
-    JbMaterial,
-    JbMaterialImporterBase,
-    JbSource,
-)
-from jiko_bridge_houdini.jb_utils import source_path
-from pxr import Tf, UsdGeom, UsdShade
-
-from .jb_standard_node_material import JbStandardNodeMaterial
-
-material_import_logger = get_logger(__name__)
-
-
-class JbMaterialImporter(JbMaterialImporterBase):
-    """Use USD shader prims instead of constructing a Houdini node network."""
-
-    def __init__(self, source: JbSource, scene):
-        self.source = source
-        self.scene = scene
-        self._standard = JbStandardNodeMaterial()
-
-    def get_material_name(self, material: JbMaterial) -> str | None:
-        """The prim name of the material, which is its identity on the stage."""
-        if not material:
-            return None
-        return material.GetName()
-
-    def import_material(self, asset: AssetModel, file: AssetFile) -> JbMaterial | None:
-        """Add one texture channel and save it in mtl.usd next to the asset layer."""
-        if not file.asset_type or not file.filepath:
-            material_import_logger.error("Material file is missing type or path")
-            return None
-        channel = file.asset_type.lower()
-        if not callable(getattr(self._standard, f"_wire_{channel}", None)):
-            material_import_logger.warning("Unsupported material channel: %s", channel)
-            return None
-
-        with self.scene.layer_source(asset, "mtl.usd") as stage:
-            name = asset.scene_key
-            scope = stage.GetDefaultPrim().GetPath().AppendChild("materials")
-            UsdGeom.Scope.Define(stage, scope)
-            material = UsdShade.Material.Define(
-                stage, scope.AppendChild(Tf.MakeValidIdentifier(name))
-            )
-            self.scene.write_asset(material.GetPrim(), asset)
-            self._standard.apply_channel(material, channel, source_path(file.filepath))
-        return material.GetPrim()
+__all__ = ["JbMaterialImporter"]

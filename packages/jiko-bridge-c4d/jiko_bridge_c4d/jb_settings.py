@@ -17,6 +17,7 @@ class JbSettings(JbSettingsBase):
     _SETTING_EXPORT_FORMAT = 1057234
     _SETTING_IMPORT_WITH_MATERIALS = 1057235
     _SETTING_CONVERT_SPACE = 1057236
+    _SETTING_CACHE_PATH = 1057237
 
     def __init__(self, doc: c4d.documents.BaseDocument):
         self._doc = doc
@@ -32,6 +33,16 @@ class JbSettings(JbSettingsBase):
         bc = self._get_container()
         index = bc.GetInt32(self._SETTING_EXPORT_FORMAT, 0)
         return COMBO_OPTIONS_EXPORT_FORMAT[index]
+
+    def get_cache_path(self) -> str:
+        """Return the asset cache root of the document, the plugin temp folder by default."""
+        return self._get_container().GetString(self._SETTING_CACHE_PATH) or self.get_temp_path()
+
+    def set_cache_path(self, path: str) -> None:
+        """Store the asset cache root in the document."""
+        bc = self._get_container()
+        bc.SetString(self._SETTING_CACHE_PATH, path)
+        self._save_container(bc)
 
     def set_export_format(self, index: int) -> None:
         """Set export format for exporting"""

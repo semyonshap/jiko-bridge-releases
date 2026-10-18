@@ -2,7 +2,6 @@ import os
 from typing import Optional
 
 import hou
-from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_utils import absolute_path
 
 CACHE_VARIABLE = "JIKO_BRIDGE_CACHE"
@@ -19,21 +18,6 @@ def cache_root(cache_path: str) -> str:
     if absolute_path(authored) == absolute_path(cache_path):
         return authored
     return cache_path
-
-
-def asset_cache_file(cache_path: str, asset: AssetModel, expand: bool = True) -> Optional[str]:
-    """Cache layer path of an asset; `expand` turns Houdini variables into real paths."""
-    if not (asset.pack_name and asset.asset_name):
-        return None
-    base = absolute_path(cache_path) if expand else cache_path
-    if not base:
-        return None
-    name = asset.scene_key
-    return "/".join(
-        part
-        for part in (base.rstrip("/"), asset.vault_name, name, "usd", f"{asset.asset_name}.usd")
-        if part
-    )
 
 
 def cache_key(path: str) -> str:

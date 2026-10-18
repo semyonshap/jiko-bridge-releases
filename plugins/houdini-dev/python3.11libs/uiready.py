@@ -5,7 +5,7 @@ import sys
 
 PACKAGES = r"C:\Users\Semyon\Documents\projects\jiko-bridge-releases\packages"
 
-for name in ("jiko-bridge-houdini", "jiko-bridge-client"):
+for name in ("jiko-bridge-houdini", "jiko-bridge-usd", "jiko-bridge-client"):
     path = os.path.join(PACKAGES, name)
     if os.path.isdir(path) and path not in sys.path:
         sys.path.insert(0, path)

@@ -8,7 +8,6 @@ from jiko_bridge_houdini.jb_types import JbSettingsBase, JbSource
 from jiko_bridge_houdini.jb_utils import absolute_path
 
 SESSION_KEY = "jiko_bridge"
-DEFAULT_CACHE_PATH = "$HIP/cache/jiko-bridge"
 
 DEFAULTS = {
     "export_format": "fbx",
@@ -27,10 +26,13 @@ class JbSettings(JbSettingsBase):
 
     def __init__(self, _source: JbSource | None = None):
         self.logger = get_logger(__name__)
+        for key, value in DEFAULTS.items():
+            self.values.setdefault(key, value)
+        self.values.setdefault("cache_path", self.get_temp_path())
 
     @property
     def values(self) -> dict:
-        """Settings dictionary of the current hip, empty until something is stored."""
+        """Settings dictionary of the current hip, the source of every setting."""
         stored = getattr(_session(), SESSION_KEY, None)
         if not isinstance(stored, dict):
             stored = {}
@@ -38,19 +40,20 @@ class JbSettings(JbSettingsBase):
         return stored
 
     def get(self, key: str):
-        """One setting, its default when the hip does not store it."""
-        if key == "cache_path":
-            return self.values.get(key) or hou.getenv("JIKO_BRIDGE_CACHE") or DEFAULT_CACHE_PATH
-        return self.values.get(key, DEFAULTS[key])
+        """One setting, read from the stored values."""
+        return self.values[key]
 
     def set(self, key: str, value) -> None:
         """Store one setting in the hip."""
         self.values[key] = value
 
-    @property
-    def cache_path(self) -> str:
+    def get_cache_path(self) -> str:
         """Root of the asset cache of this hip, with Houdini variables expanded."""
         return absolute_path(str(self.get("cache_path")))
+
+    def set_cache_path(self, value: str) -> None:
+        """Store the asset cache root."""
+        self.set("cache_path", value)
 
     def get_export_format(self) -> str:
         """Return the configured export format, defaulting to FBX."""

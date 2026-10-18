@@ -38,6 +38,7 @@ pkg-houdini: ## Bundle the Houdini HDA PythonModule
 		packages/jiko-bridge-houdini/jiko_bridge_houdini/entry.py \
 		-I packages/jiko-bridge-houdini \
 		-I packages/jiko-bridge-client \
+		-I packages/jiko-bridge-usd \
 		--external hou \
 		--external pxr \
 		--external loputils \

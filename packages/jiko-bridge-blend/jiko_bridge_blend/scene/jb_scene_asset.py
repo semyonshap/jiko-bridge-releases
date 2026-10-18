@@ -24,9 +24,9 @@ class JbSceneAsset(JbSceneObjects):
         container = self.get_container_from_data(data)
         return self.asset_of(container) if container is not None else None
 
-    def write_asset(self, container, asset, file=None) -> None:
-        container["jb_pack_name"] = asset.pack_name or ""
-        container["jb_asset_name"] = asset.asset_name or ""
-        container["jb_asset_type"] = file.asset_type or "" if file else ""
-        container["jb_vault_name"] = asset.vault_name or ""
-        container["jb_file_name"] = os.path.basename(file.filepath or "") if file else ""
+    def write_asset(self, data, asset, file=None) -> None:
+        data["jb_pack_name"] = asset.pack_name or ""
+        data["jb_asset_name"] = asset.asset_name or ""
+        data["jb_asset_type"] = file.asset_type or "" if file else ""
+        data["jb_vault_name"] = asset.vault_name or ""
+        data["jb_file_name"] = os.path.basename(file.filepath or "") if file else ""

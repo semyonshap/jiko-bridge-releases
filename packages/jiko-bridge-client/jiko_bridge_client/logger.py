@@ -1,3 +1,4 @@
+import inspect
 import json
 import logging
 import os
@@ -32,6 +33,19 @@ def get_logger(name: str, level: int | None = None) -> logging.Logger:
     logger.propagate = False
 
     return logger
+
+
+def log_not_implemented(logger: logging.Logger, name: str | None = None) -> None:
+    """Log that a contract method has no implementation in this plugin.
+
+    Without *name* the name of the calling function is used, so contract stubs
+    stay one-liners.
+    """
+    if name is None:
+        frame = inspect.currentframe()
+        caller = frame.f_back if frame is not None else None
+        name = caller.f_code.co_name if caller is not None else "method"
+    logger.error("%s is not implemented", name)
 
 
 def _pretty(value: Any) -> str:

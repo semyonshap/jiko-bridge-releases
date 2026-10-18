@@ -1,5 +1,3 @@
-import os
-import tempfile
 import time
 from pathlib import Path
 from typing import Any, MutableMapping, Optional
@@ -48,11 +46,6 @@ class JbSceneFile(JbSceneTemp):
     """File import/export layer in the scene hierarchy."""
 
     settings: JbSettings
-
-    def __init__(self):
-        super().__init__()
-        self.cache_path = os.path.join(tempfile.gettempdir(), "jiko-bridge")
-        os.makedirs(self.cache_path, exist_ok=True)
 
     def _find_plugin(self, plugin_id: int, plugin_type: int) -> Optional[c4d.plugins.BasePlugin]:
         plug = c4d.plugins.FindPlugin(plugin_id, plugin_type)
@@ -176,10 +169,6 @@ class JbSceneFile(JbSceneTemp):
         self._temp_source.Message(c4d.MSG_UPDATE)
         self.logger.debug("Converted up axis %s to Y", axis)
 
-    def _generate_path(self, ext: str) -> str:
-        filename = f"tmp_{int(time.time())}.{ext}"
-        return os.path.join(self.cache_path, filename)
-
     def _select_all(self, doc: c4d.documents.BaseDocument) -> None:
         objects = self.walk(doc.GetObjects())
         for obj in objects:
@@ -189,7 +178,7 @@ class JbSceneFile(JbSceneTemp):
         if self._temp_document() is None:
             return None
 
-        file_path = self._generate_path(ext)
+        file_path = self.settings.get_cache_file(ext)
         handler = {
             "fbx": self._export_fbx,
             "abc": self._export_alembic,

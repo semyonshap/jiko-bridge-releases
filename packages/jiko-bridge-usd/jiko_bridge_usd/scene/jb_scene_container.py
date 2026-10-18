@@ -6,7 +6,6 @@ from typing import Generator, cast
 
 from jiko_bridge_client import AssetModel
 from jiko_bridge_usd.jb_types import JbContainer, JbObject
-from jiko_bridge_usd.jb_utils_params import asset_cache_file
 from jiko_bridge_usd.scene.jb_scene_asset import JbSceneAsset
 from pxr import Sdf, Tf, Usd, UsdGeom
 
@@ -14,10 +13,8 @@ from pxr import Sdf, Tf, Usd, UsdGeom
 class JbSceneContainer(JbSceneAsset):
     """USD implementation of container operations."""
 
-    cache_path: str
-
     def get_container(self, asset) -> JbContainer | None:
-        path = asset_cache_file(self.cache_path, asset)
+        path = self.asset_cache_file(asset)
         if not path or not os.path.isfile(path):
             return None
         container = self._containers.get(asset)
@@ -30,7 +27,7 @@ class JbSceneContainer(JbSceneAsset):
         return container if self.get_children(container) else None
 
     def create_container(self, asset, file=None) -> JbContainer:
-        path = asset_cache_file(self.cache_path, asset)
+        path = self.asset_cache_file(asset)
         if not path:
             raise RuntimeError(f"The asset has no cache file: {asset.asset_name!r}")
         container = self._containers.get(asset)
@@ -47,7 +44,7 @@ class JbSceneContainer(JbSceneAsset):
                 raise RuntimeError(f"Cannot open asset layer: {path}")
             if not layer.rootPrims:
                 layer.Clear()
-                self._set_layer_metrics(layer)
+                self.set_layer_metrics(layer)
             container = Usd.Stage.Open(layer)
             self._containers[asset] = container
         root = f"/{Tf.MakeValidIdentifier(self.container_name(asset))}"
@@ -80,7 +77,7 @@ class JbSceneContainer(JbSceneAsset):
         asset = self.read_asset(data)
         if asset is None:
             return None
-        path = asset_cache_file(self.cache_path, asset)
+        path = self.asset_cache_file(asset)
         if not path or not os.path.isfile(path):
             return None
         layer = Sdf.Layer.FindOrOpen(path)
@@ -126,7 +123,7 @@ class JbSceneContainer(JbSceneAsset):
             material = self.asset_of(socket)
             if material is None:
                 continue
-            path = asset_cache_file(self.cache_path, material)
+            path = self.asset_cache_file(material)
             if not path or os.path.normcase(os.path.abspath(path)) == identity:
                 continue
             source_file = os.path.join(os.path.dirname(path), "mtl.usd").replace("\\", "/")

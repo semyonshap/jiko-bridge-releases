@@ -53,5 +53,5 @@ class JbUiSettings(QtWidgets.QDialog):
         self.settings.set_export_format(self.export_format.currentText())
         self.settings.set_import_with_materials(self.import_with_materials.isChecked())
         self.settings.set_convert_space(self.convert_space.isChecked())
-        self.settings.set("cache_path", self.cache_path.text())
+        self.settings.set_cache_path(self.cache_path.text())
         super().accept()

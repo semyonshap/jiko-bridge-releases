@@ -2,7 +2,7 @@
 
 from typing import Any, TypeAlias
 
-from jiko_bridge_client import JbMaterialImporterABC, JbSceneABC
+from jiko_bridge_client import JbMaterialImporterABC, JbSceneInstancesABC
 from pxr import Usd
 
 JbObject: TypeAlias = Usd.Prim
@@ -11,5 +11,5 @@ JbMaterial: TypeAlias = Usd.Prim
 
 JbData: TypeAlias = JbContainer | JbObject | JbMaterial
 
-JbSceneBase: TypeAlias = JbSceneABC[Any, Any, Usd.Stage, Usd.Prim, Usd.Prim]
+JbSceneBase: TypeAlias = JbSceneInstancesABC[Any, Any, Usd.Stage, Usd.Prim, Usd.Prim]
 JbMaterialImporterBase: TypeAlias = JbMaterialImporterABC[Any, Usd.Prim]

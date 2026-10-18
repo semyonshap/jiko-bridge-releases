@@ -1,25 +1,21 @@
 import os
-import tempfile
-import uuid
 from pathlib import Path
 
 import bpy
 from jiko_bridge_client import AssetModel, JbExportResult
 
+from ..jb_settings import JbSettings
 from .jb_scene_instance import JbSceneInstance
 
 
 class JbSceneFile(JbSceneInstance):
     """File import/export layer in the scene hierarchy."""
 
-    def __init__(self):
-        self.cache_path = os.path.join(tempfile.gettempdir(), "jiko-bridge")
-        os.makedirs(self.cache_path, exist_ok=True)
+    settings: JbSettings
 
     def get_temp_path(self, ext: str) -> str:
-        """Generate a unique temporary file path with the given extension."""
-        filename = f"tmp_{uuid.uuid4().hex}.{ext}"
-        return os.path.join(self.cache_path, filename)
+        """Generate a unique temporary file path in the asset cache folder."""
+        return self.settings.get_cache_file(ext)
 
     def import_file(self, file) -> bool:
         file_path = file.filepath

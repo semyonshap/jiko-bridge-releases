@@ -5,7 +5,7 @@ from pxr import Gf, Sdf, UsdShade
 from .jb_base_node_material import JbBaseNodeMaterial
 
 
-class JbStandardNodeMaterial(JbBaseNodeMaterial):
+class JbXNodeMaterial(JbBaseNodeMaterial):
     """Author MaterialX shader prims, inputs and connections directly in USD."""
 
     @property

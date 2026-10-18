@@ -1,6 +1,7 @@
 """Houdini file operations: model import and the assembled stage."""
 
 import math
+import os
 from pathlib import Path
 from typing import cast
 
@@ -8,6 +9,7 @@ import hou
 from jiko_bridge_client import AssetModel
 from jiko_bridge_houdini.jb_utils import source_path
 from jiko_bridge_houdini.scene.jb_scene_camera import JbSceneCamera
+from pxr import Tf
 
 
 class JbSceneFile(JbSceneCamera):
@@ -148,7 +150,7 @@ class JbSceneFile(JbSceneCamera):
     def _convert_geometry(self, source: str, geometry: hou.Geometry) -> None:
         """Convert one geometry into the temporary scene, in front of its cameras."""
         layer = hou.lop.addLockedGeometry(
-            self.prim_name(source),
+            Tf.MakeValidIdentifier(os.path.splitext(os.path.basename(source))[0]),
             geometry,
             {"partitionattribs": "shop_materialpath", "prefixpartitionsubsets": "0"},
         )

@@ -1,4 +1,3 @@
-from .jb_base_node_material import JbBaseNodeMaterial
-from .jb_standard_node_material import JbStandardNodeMaterial
+from .jb_material_importer import JbMaterialImporter
 
-__all__ = ["JbBaseNodeMaterial", "JbStandardNodeMaterial"]
+__all__ = ["JbMaterialImporter"]

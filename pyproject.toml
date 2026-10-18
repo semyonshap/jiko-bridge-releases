@@ -22,6 +22,7 @@ mypy_path = [
     "packages/jiko-bridge-blend",
     "packages/jiko-bridge-client",
     "packages/jiko-bridge-houdini",
+    "packages/jiko-bridge-usd",
     "packages/jiko-bundler",
 ]
 
@@ -76,6 +77,9 @@ disable = [
     "too-many-branches",
     "too-many-ancestors",
     "too-many-instance-attributes",
+    "too-many-public-methods",
+
+    "useless-return",
 ]
 
 [tool.pylint.SIMILARITIES]

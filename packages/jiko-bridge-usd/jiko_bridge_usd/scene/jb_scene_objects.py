@@ -27,15 +27,14 @@ class JbSceneObjects(JbSceneBase):
         """A container is identified by the layer it is authored into."""
         return container.GetRootLayer().identifier
 
-    def _save_container(self, container: JbContainer) -> None:
+    def save_container(self, container: JbContainer) -> None:
         """Write every layer of one container that changed."""
         for layer in container.GetLayerStack():
             if layer.dirty and not layer.Save():
                 raise RuntimeError(f"Cannot save asset layer: {layer.identifier}")
 
-    @staticmethod
-    def _set_layer_metrics(layer: Sdf.Layer) -> None:
-        """Set the stage metrics every USD layer of an asset carries."""
+    def set_layer_metrics(self, layer: Sdf.Layer) -> None:
+        """Set the stage metrics every layer of an asset carries."""
         stage = Usd.Stage.Open(layer)
         UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
         UsdGeom.SetStageMetersPerUnit(stage, 1.0)
@@ -135,7 +134,7 @@ class JbSceneObjects(JbSceneBase):
         return [obj for obj in objects if isinstance(obj, JbObject) and obj and obj.IsA("Material")]
 
     @staticmethod
-    def _subsets(obj: Usd.Prim) -> list[Usd.Prim]:
+    def subsets(obj: Usd.Prim) -> list[Usd.Prim]:
         """The material subsets of one mesh, in the order they were authored."""
         return [child for child in obj.GetChildren() if child.IsA("GeomSubset")]
 

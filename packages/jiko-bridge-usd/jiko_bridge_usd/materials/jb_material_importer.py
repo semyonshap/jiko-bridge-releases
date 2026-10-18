@@ -6,7 +6,7 @@ import os
 
 from jiko_bridge_client import AssetFile, AssetModel, get_logger
 from jiko_bridge_usd.jb_types import JbMaterialImporterBase
-from jiko_bridge_usd.materials.jb_standard_node_material import JbStandardNodeMaterial
+from jiko_bridge_usd.materials.jb_x_node_material import JbXNodeMaterial
 from pxr import Tf, UsdGeom, UsdShade
 
 material_import_logger = get_logger(__name__)
@@ -23,7 +23,7 @@ class JbMaterialImporter(JbMaterialImporterBase):
     def __init__(self, source, scene):
         self.source = source
         self.scene = scene
-        self._standard = JbStandardNodeMaterial()
+        self._standard = JbXNodeMaterial()
 
     def get_material_name(self, material) -> str | None:
         """The prim name of the material, which is its identity on the stage."""

@@ -4,10 +4,23 @@ import hashlib
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from logging import Logger
-from typing import Any, Generator, Generic, List, Optional, TypeAlias, TypeVar, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Generator,
+    Generic,
+    List,
+    Optional,
+    TypeAlias,
+    TypeVar,
+    cast,
+)
 
 from ..logger import get_logger, log_not_implemented
 from ..models import AssetFile, AssetModel
+
+if TYPE_CHECKING:
+    from .jb_settings import JbSettingsABC
 
 # pylint: disable=unused-argument
 
@@ -50,8 +63,46 @@ class JbSceneBaseABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
         return "Y"
 
 
-class JbSceneObjectsABC(
+class JbSceneViewportABC(
     JbSceneBaseABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT],
+    Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT],
+):
+    """Abstract base class for the selection and the view of a scene."""
+
+    capture_size = 512
+    capture_prefix = "preview_"
+    settings: JbSettingsABC[JbSourceT]
+
+    @abstractmethod
+    def get_selection(self) -> list[JbObjectT | JbContainerT | JbMaterialT]:
+        """Return the currently selected objects or materials."""
+        log_not_implemented(self.logger)
+        return []
+
+    def clear_selection(self) -> None:
+        """Drop the selection of the scene.
+
+        The default leaves the selection as it is.
+        """
+
+    def frame_geometry(self) -> None:
+        """Move the view onto the geometry the scene currently shows.
+
+        The default leaves the view as it is.
+        """
+
+    def capture_viewport(self) -> Optional[str]:
+        """Save what the current view of the scene shows to a temporary image file.
+
+        The file lands in the plugin cache under the preview name prefix. The default
+        leaves the file alone and returns None.
+        """
+        log_not_implemented(self.logger)
+        return None
+
+
+class JbSceneObjectsABC(
+    JbSceneViewportABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT],
     Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT],
 ):
     """Abstract base class for the objects and selection of a scene."""
@@ -75,14 +126,8 @@ class JbSceneObjectsABC(
         log_not_implemented(self.logger)
         return []
 
-    def clear_selection(self) -> None:
-        """Drop the selection of the scene.
-
-        The default leaves the selection as it is.
-        """
-
     @abstractmethod
-    def is_container(self, obj: JbContainerT | JbObjectT) -> bool:
+    def is_container(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> bool:
         """Whether the given data is one of the scene's asset containers."""
         log_not_implemented(self.logger)
         return False
@@ -94,7 +139,7 @@ class JbSceneObjectsABC(
         return False
 
     @abstractmethod
-    def is_instance(self, obj: JbObjectT) -> bool:
+    def is_instance(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> bool:
         """Whether the object instances another asset instead of holding its own data."""
         log_not_implemented(self.logger)
         return False
@@ -136,12 +181,6 @@ class JbSceneObjectsABC(
         """Show, hide or release one container; None lets it inherit from its parent.
 
         The default leaves the scene as it is.
-        """
-
-    def frame_geometry(self) -> None:
-        """Move the view onto the geometry the scene currently shows.
-
-        The default leaves the view as it is.
         """
 
     # ------------------------------------------------------------------
@@ -281,6 +320,19 @@ class JbSceneInstancesABC(
         log_not_implemented(self.logger)
         return None
 
+    def replace_instance(
+        self,
+        instance: JbObjectT,
+        container: JbContainerT,
+        asset: AssetModel,
+    ) -> JbObjectT:
+        """Point an existing instance at the container of another asset.
+
+        The default leaves the instance as it is.
+        """
+        log_not_implemented(self.logger)
+        return instance
+
     @abstractmethod
     def get_names_from_placeholder(self, obj: JbObjectT) -> List[str]:
         """Extract placeholder info from objects and remove them."""
@@ -297,12 +349,6 @@ class JbSceneHostABC(
     @abstractmethod
     def get_container_roots(self) -> list[JbContainerT]:
         """Return the containers the scene holds at its root, each of them once."""
-        log_not_implemented(self.logger)
-        return []
-
-    @abstractmethod
-    def get_selection(self) -> list[JbObjectT | JbContainerT | JbMaterialT]:
-        """Return the currently selected objects or materials."""
         log_not_implemented(self.logger)
         return []
 

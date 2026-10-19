@@ -39,9 +39,10 @@ class JbSettings(JbSettingsBase):
 
     def get_cache_path(self) -> str:
         """Return the asset cache root of the document, the plugin temp folder by default."""
-        return self._get_container().GetString(self._SETTING_CACHE_PATH) or self._defaults[
-            "cache_path"
-        ]
+        return (
+            self._get_container().GetString(self._SETTING_CACHE_PATH)
+            or self._defaults["cache_path"]
+        )
 
     def set_cache_path(self, path: str) -> None:
         """Store the asset cache root in the document."""

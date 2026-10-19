@@ -1,7 +1,14 @@
-"""Commands of the Blender plugin: the shared workflows bound to this scene."""
+# pylint: disable=duplicate-code
 
 from .jb_settings import JbSettings
-from .jb_types import JbAssetExporterBase, JbAssetImporterBase, JbAssetSoloBase
+from .jb_types import (
+    JbAssetExporterBase,
+    JbAssetImporterBase,
+    JbAssetInstanceBase,
+    JbAssetPreviewBase,
+    JbAssetSelectBase,
+    JbAssetSoloBase,
+)
 from .scene.jb_scene import JbScene
 
 
@@ -12,8 +19,30 @@ class JbAssetImporter(JbAssetImporterBase):
     settings_class = JbSettings
 
 
+class JbAssetInstance(JbAssetInstanceBase):
+    """Handles instancing Jiko Bridge assets in the scene."""
+
+    scene_class = JbScene
+    settings_class = JbSettings
+    importer_class = JbAssetImporter
+
+
 class JbAssetExporter(JbAssetExporterBase):
     """Export asset class"""
+
+    scene_class = JbScene
+    settings_class = JbSettings
+
+
+class JbAssetSelect(JbAssetSelectBase):
+    """Select the assets of the scene selection in Jiko Bridge."""
+
+    scene_class = JbScene
+    settings_class = JbSettings
+
+
+class JbAssetPreview(JbAssetPreviewBase):
+    """Store the viewport capture as the preview of the selected asset."""
 
     scene_class = JbScene
     settings_class = JbSettings

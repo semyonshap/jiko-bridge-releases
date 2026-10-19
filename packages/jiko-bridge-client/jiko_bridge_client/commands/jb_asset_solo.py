@@ -1,40 +1,18 @@
 """Solo workflow shared by every Jiko Bridge DCC plugin."""
 
-from abc import ABC
-from logging import Logger
-from typing import Generic
-
-from ..contracts.jb_scene import (
-    JbContainerT,
-    JbMaterialT,
-    JbMatrixT,
-    JbObjectT,
-    JbSceneABC,
-)
+from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
 from ..contracts.jb_settings import JbSettingsABC, JbSourceT
-from ..logger import get_logger
+from .jb_asset_base import JbAssetBase
 
 
-class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetSoloABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
     """Base class for the solo command holding the shared solo workflow.
 
     The workflow reads the assets of the selection, keeps the history on the
     settings, and shows or hides the containers of the scene itself.
     """
 
-    scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
-    settings_class: type[JbSettingsABC[JbSourceT]]
-
     history_size = 5
-
-    def __init__(self, source: JbSourceT):
-        self.source = source
-        self.scene = self.scene_class(source)
-
-    @property
-    def logger(self) -> Logger:
-        """Logger of the concrete plugin module, so log lines stay traceable."""
-        return get_logger(type(self).__module__)
 
     def solo(self) -> None:
         """Isolate the selection, the previous one, or release every container again."""

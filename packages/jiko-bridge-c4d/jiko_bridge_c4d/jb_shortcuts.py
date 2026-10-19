@@ -2,15 +2,21 @@
 
 import c4d
 
-QUALIFIERS = {"SHIFT": 1, "CTRL": 2, "ALT": 4}
 
+def register_shortcuts(plugin_id: int) -> None:
+    """Assign Shift+J to the plugin, unless it already has it."""
+    qualifiers = c4d.QUALIFIER_SHIFT
+    key = ord("J")
 
-def register_shortcuts(
-    plugin_id: int, key: int = ord("J"), qualifiers: int = QUALIFIERS["SHIFT"]
-) -> None:
-    """Assign the plugin shortcut once, so an existing user binding stays untouched."""
-    for index in range(c4d.gui.GetShortcutCount()):
-        if c4d.gui.GetShortcut(index)[c4d.SHORTCUT_PLUGINID] == plugin_id:
+    count = c4d.gui.GetShortcutCount()
+    if count == 0:
+        return
+
+    for index in range(count):
+        shortcut = c4d.gui.GetShortcut(index)
+        if shortcut.GetInt32(c4d.SHORTCUT_PLUGINID, -1) != plugin_id:
+            continue
+        if shortcut[0] == qualifiers and shortcut[1] == key:
             return
 
     bc = c4d.BaseContainer()

@@ -30,6 +30,12 @@ class JbUiCommands:
                 "icon": "BUTTONS_layer_solo",
                 "script": self.solo,
             },
+            "w": {
+                "type": "script_action",
+                "label": "Preview",
+                "icon": "BUTTONS_render",
+                "script": self.preview_asset,
+            },
             "s": {
                 "type": "script_action",
                 "label": "Settings",
@@ -48,6 +54,10 @@ class JbUiCommands:
     def solo(self, **_kwargs) -> None:
         """Isolate the assets of the selection, or release the ones already isolated."""
         JbCommands(get_sublayer_node()).solo()
+
+    def preview_asset(self, **_kwargs) -> None:
+        """Store the viewport capture as the preview of the selected asset."""
+        JbCommands(get_sublayer_node()).preview_asset()
 
     def open_settings(self, **_kwargs) -> None:
         """Show the settings dialog of the plugin."""

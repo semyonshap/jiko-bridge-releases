@@ -226,6 +226,7 @@ class JbSceneFile(JbSceneTemp):
         if imex:
             imex[c4d.FBXEXPORT_SELECTION_ONLY] = True
             imex[c4d.FBXEXPORT_ASCII] = False
+            imex[c4d.FBXEXPORT_MATERIALS] = True
             imex[c4d.FBXEXPORT_EMBED_TEXTURES] = False
 
         if not self._save_document(file_path, c4d.FORMAT_FBX_EXPORT):

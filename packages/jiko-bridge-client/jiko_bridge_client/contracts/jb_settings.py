@@ -9,8 +9,8 @@ import uuid
 from abc import ABC, abstractmethod
 from typing import Generic
 
-from .jb_scene import JbSourceT
 from ..logger import get_logger, log_not_implemented
+from .jb_scene import JbSourceT
 
 settings_logger = get_logger(__name__)
 
@@ -27,9 +27,7 @@ class JbSettingsABC(ABC, Generic[JbSourceT]):
 
     def _temp_path(self) -> str:
         """Folder for the files the plugin writes while it works, shared by every DCC."""
-        return os.getenv("JIKO_BRIDGE_CACHE") or os.path.join(
-            tempfile.gettempdir(), "jiko_bridge"
-        )
+        return os.getenv("JIKO_BRIDGE_CACHE") or os.path.join(tempfile.gettempdir(), "jiko_bridge")
 
     def get_defaults(self) -> dict:
         """Default plugin settings, the asset cache living in the shared plugin temp folder."""
@@ -59,9 +57,9 @@ class JbSettingsABC(ABC, Generic[JbSourceT]):
             os.makedirs(path, exist_ok=True)
         return path
 
-    def get_cache_file(self, ext: str) -> str:
+    def get_cache_file(self, ext: str, prefix: str = "tmp_") -> str:
         """Unique path of a temporary file with the given extension, inside the cache."""
-        return os.path.join(self.ensure_cache_path(), f"tmp_{uuid.uuid4().hex}.{ext}")
+        return os.path.join(self.ensure_cache_path(), f"{prefix}{uuid.uuid4().hex}.{ext}")
 
     @abstractmethod
     def get_export_format(self) -> str:

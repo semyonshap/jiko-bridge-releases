@@ -23,6 +23,13 @@ class JbSceneInstance(JbSceneContainer):
         instance.SetBit(c4d.BIT_ACTIVE)
         return instance
 
+    def replace_instance(self, instance, container, asset) -> JbObject:
+        """Point an existing instance at another container, keeping its transform."""
+        instance[c4d.INSTANCEOBJECT_LINK] = container
+        instance.SetName(self.instance_name(asset))
+        self.copy_asset(container, instance)
+        return instance
+
     def get_names_from_placeholder(self, obj) -> List[str]:
         names = set()
 

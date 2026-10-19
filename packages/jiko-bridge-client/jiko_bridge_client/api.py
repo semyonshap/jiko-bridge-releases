@@ -98,3 +98,7 @@ class JbAPI:
     def update_asset(self, asset: AssetModel) -> Optional[AssetModel]:
         """Update an existing Asset's files and metadata."""
         return self._asset("/api/asset/update", asset.to_dict(), "POST", 30)
+
+    def select_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+        """Make the given asset the active one in Jiko Bridge."""
+        return self._asset("/api/asset/select", asset.to_dict(), "POST")

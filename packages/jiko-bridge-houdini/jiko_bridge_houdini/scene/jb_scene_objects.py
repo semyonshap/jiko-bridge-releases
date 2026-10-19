@@ -1,12 +1,11 @@
-"""Houdini scene objects: viewport, selection and the stage container roots."""
+"""Houdini scene objects: container roots, their visibility and parents."""
 
-import hdefereval
 import hou
 from jiko_bridge_houdini.jb_types import JbContainer, JbData, JbObject
-from jiko_bridge_houdini.scene.jb_scene_base import JbSceneBase
+from jiko_bridge_houdini.scene.jb_scene_viewport import JbSceneViewport
 
 
-class JbSceneObjects(JbSceneBase):
+class JbSceneObjects(JbSceneViewport):
     """Houdini implementation of objects operations."""
 
     def set_container_visible(self, container: JbContainer, visible: bool | None) -> None:
@@ -21,29 +20,6 @@ class JbSceneObjects(JbSceneBase):
                 overrides.clear(from_prim=root)
             else:
                 overrides.setVisible(node.selectionRule(pattern=root), visible)
-
-    def get_selection(self) -> list[JbData]:
-        viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
-        if not isinstance(viewer, hou.SceneViewer) or not viewer.isViewingSceneGraph():
-            return []
-        stage = viewer.stage()
-        return [
-            prim
-            for path in viewer.currentSceneGraphSelection()
-            if path and (prim := stage.GetPrimAtPath(path)) and prim.IsValid()
-        ]
-
-    def frame_geometry(self) -> None:
-        """Move the view onto the geometry the scene currently shows."""
-        viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
-        if isinstance(viewer, hou.SceneViewer):
-            hdefereval.executeDeferred(lambda: viewer.curViewport().frameAll())
-
-    def clear_selection(self) -> None:
-        """Drop the scene graph selection of the viewer."""
-        viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
-        if isinstance(viewer, hou.SceneViewer):
-            viewer.setCurrentSceneGraphSelection(())
 
     def get_container_roots(self) -> list[JbContainer]:
         """Every container the scene node holds at its root."""
@@ -64,3 +40,4 @@ class JbSceneObjects(JbSceneBase):
     def get_parent(self, _obj: JbData) -> None:
         """Prims of a layer are authored flat, so an object has no parent there."""
         return None
+

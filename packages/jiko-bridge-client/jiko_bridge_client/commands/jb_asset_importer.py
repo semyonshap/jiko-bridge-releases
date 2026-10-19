@@ -1,44 +1,23 @@
 """Asset import workflow shared by every Jiko Bridge DCC plugin."""
 
-from abc import ABC
-from logging import Logger
-from typing import Generic, List, cast
+from typing import List, cast
 
-from ..api import JbAPI
-from ..contracts.jb_scene import (
-    JbContainerT,
-    JbMaterialT,
-    JbMatrixT,
-    JbObjectT,
-    JbSceneABC,
-)
-from ..contracts.jb_settings import JbSettingsABC, JbSourceT
-from ..logger import get_logger
+from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
+from ..contracts.jb_settings import JbSourceT
 from ..models import AssetFile, AssetModel
+from .jb_asset_base import JbAssetBase
 
 
-class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
     """Base class for asset importers holding the shared import workflow."""
 
-    scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
-    settings_class: type[JbSettingsABC[JbSourceT]]
-
     def __init__(self, source: JbSourceT):
-        self.source = source
-        self.api = JbAPI()
-
-        self.scene = self.scene_class(source)
+        super().__init__(source)
         self.materials = self.scene.materials
-        self.settings = self.settings_class(source)
 
         self._resolved: dict[str, AssetModel | None] = {}
         self._containers: dict[str, JbContainerT] = {}
         self._materials: dict[str, JbMaterialT | None] = {}
-
-    @property
-    def logger(self) -> Logger:
-        """Logger of the concrete plugin module, so log lines stay traceable."""
-        return get_logger(type(self).__module__)
 
     def import_assets(self, assets: list[AssetModel] | None = None) -> None:
         """Import the given assets, or the collected ones when nothing is passed."""

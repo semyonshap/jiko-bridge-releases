@@ -10,7 +10,14 @@ Code by Semyon Shapoval, 2026
 """
 
 from .api import DEFAULT_PORT, JbAPI
-from .commands import JbAssetExporterABC, JbAssetImporterABC, JbAssetSoloABC
+from .commands import (
+    JbAssetExporterABC,
+    JbAssetImporterABC,
+    JbAssetInstanceABC,
+    JbAssetPreviewABC,
+    JbAssetSelectABC,
+    JbAssetSoloABC,
+)
 from .contracts.jb_scene import (
     JbContainerT,
     JbExportResult,
@@ -25,6 +32,7 @@ from .contracts.jb_scene import (
     JbSceneHostABC,
     JbSceneInstancesABC,
     JbSceneObjectsABC,
+    JbSceneViewportABC,
     JbSourceT,
 )
 from .contracts.jb_settings import JbSettingsABC
@@ -50,6 +58,7 @@ __all__ = [
     # contracts
     "JbSceneABC",
     "JbSceneBaseABC",
+    "JbSceneViewportABC",
     "JbSceneObjectsABC",
     "JbSceneContainersABC",
     "JbSceneInstancesABC",
@@ -61,6 +70,9 @@ __all__ = [
     # commands
     "JbAssetImporterABC",
     "JbAssetExporterABC",
+    "JbAssetInstanceABC",
+    "JbAssetPreviewABC",
+    "JbAssetSelectABC",
     "JbAssetSoloABC",
     "JbPlaceholderInfo",
     # DCC-supplied type parameters

@@ -6,6 +6,7 @@ import hou
 from jiko_bridge_client import (
     JbAssetExporterABC,
     JbAssetImporterABC,
+    JbAssetPreviewABC,
     JbAssetSoloABC,
     JbMaterialImporterABC,
     JbSceneABC,
@@ -30,5 +31,8 @@ JbAssetExporterBase: TypeAlias = JbAssetExporterABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]
 JbAssetSoloBase: TypeAlias = JbAssetSoloABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
+JbAssetPreviewBase: TypeAlias = JbAssetPreviewABC[
+    JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
+]
 JbMaterialImporterBase: TypeAlias = JbMaterialImporterABC[JbSource, JbMaterial]
 JbSettingsBase: TypeAlias = JbSettingsABC[JbSource]

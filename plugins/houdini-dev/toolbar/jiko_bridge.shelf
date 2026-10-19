@@ -3,6 +3,7 @@
   <toolshelf name="jiko_bridge" label="Jiko Bridge">
     <memberTool name="jiko_bridge_import"/>
     <memberTool name="jiko_bridge_solo"/>
+    <memberTool name="jiko_bridge_preview"/>
     <memberTool name="jiko_bridge_settings"/>
     <memberTool name="jiko_bridge_reload"/>
   </toolshelf>
@@ -20,6 +21,14 @@ JbUiCommands().import_assets()
 from jiko_bridge_houdini import JbUiCommands
 
 JbUiCommands().solo()
+]]></script>
+  </tool>
+
+  <tool name="jiko_bridge_preview" label="Preview" icon="BUTTONS_render">
+    <script scriptType="python"><![CDATA[
+from jiko_bridge_houdini import JbUiCommands
+
+JbUiCommands().preview_asset()
 ]]></script>
   </tool>
 

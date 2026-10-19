@@ -6,6 +6,7 @@ from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import (
     JbAssetExporterBase,
     JbAssetImporterBase,
+    JbAssetPreviewBase,
     JbAssetSoloBase,
     JbSource,
 )
@@ -42,6 +43,13 @@ class JbAssetExporter(JbAssetExporterBase):
         self.logger.warning("Houdini JbAssetExporter._create_new_asset is not implemented.")
 
 
+class JbAssetPreview(JbAssetPreviewBase):
+    """Store the viewport capture as the preview of the selected asset."""
+
+    scene_class = JbScene
+    settings_class = JbSettings
+
+
 class JbAssetSolo(JbAssetSoloBase):
     scene_class = JbScene
     settings_class = JbSettings
@@ -63,6 +71,7 @@ class JbCommands:
         self.settings = JbSettings(source)
         self.asset_import = JbAssetImporter(source)
         self.asset_export = JbAssetExporter(source)
+        self.asset_preview = JbAssetPreview(source)
         self.asset_solo = JbAssetSolo(source)
 
     def import_assets(self) -> None:
@@ -72,6 +81,10 @@ class JbCommands:
     def export_asset(self) -> None:
         """Invoke the exporter placeholder."""
         self.asset_export.export_asset()
+
+    def preview_asset(self) -> None:
+        """Store the viewport capture as the preview of the selected asset."""
+        self.asset_preview.preview_asset()
 
     def solo(self) -> None:
         """Isolate the assets of the selection."""

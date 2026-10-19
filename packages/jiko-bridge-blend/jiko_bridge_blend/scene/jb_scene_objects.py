@@ -3,23 +3,12 @@ from typing import Generator, Optional
 
 import bpy
 
-from ..jb_types import JbContainer, JbData, JbMaterial, JbObject, JbSceneBase
+from ..jb_types import JbContainer, JbData, JbMaterial, JbObject
+from .jb_scene_viewport import JbSceneViewport
 
 
-class JbSceneObjects(JbSceneBase):
+class JbSceneObjects(JbSceneViewport):
     """Object operations for Scene."""
-
-    @property
-    def _outliner(self) -> Optional[tuple[bpy.types.Area, bpy.types.Region]]:
-        ctx = self.source
-        if not ctx.screen:
-            return None
-        for area in ctx.screen.areas:
-            if area.type == "OUTLINER":
-                for region in area.regions:
-                    if region.type == "WINDOW":
-                        return area, region
-        return None
 
     def is_container(self, obj) -> bool:
         """Whether the given collection carries the metadata of an asset container."""
@@ -73,49 +62,6 @@ class JbSceneObjects(JbSceneBase):
                 if item not in seen:
                     seen.add(item)
                     yield item
-
-    def clear_selection(self) -> None:
-        """Drop the selected objects and the active object of the view layer."""
-        view_layer = self.source.view_layer
-        if not view_layer:
-            return
-        for obj in list(view_layer.objects.selected):
-            obj.select_set(False)
-        view_layer.objects.active = None
-
-    def get_selection(self) -> list[JbData]:
-        ctx = self.source
-        data: list[JbData] = []
-
-        outliner = self._outliner
-        if outliner:
-            area, region = outliner
-            with ctx.temp_override(area=area, region=region):
-                selected = ctx.selected_ids
-                if selected:
-                    for item in selected:
-                        if isinstance(
-                            item, (bpy.types.Object, bpy.types.Collection, bpy.types.Material)
-                        ):
-                            data.append(item)
-
-        if not data:
-            if not (view_layer := ctx.view_layer):
-                return []
-            if view_layer.objects:
-                data = list(view_layer.objects.selected)
-            if (
-                not data
-                and (active_layer := view_layer.active_layer_collection)
-                and (collection := active_layer.collection)
-            ):
-                data = [collection]
-
-        return data
-
-    def frame_geometry(self) -> None:
-        """Move the view onto the geometry the scene currently shows."""
-        bpy.ops.view3d.view_all()
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
         materials: set[JbMaterial] = set()

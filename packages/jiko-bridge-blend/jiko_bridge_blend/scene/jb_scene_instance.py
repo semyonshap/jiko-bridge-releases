@@ -29,6 +29,14 @@ class JbSceneInstance(JbSceneContainer):
             self.move_objects_to_container([empty], parent)
         return empty
 
+    def replace_instance(self, instance, container, asset) -> JbObject:
+        """Point an existing instance at another container, keeping its transform."""
+        instance.instance_type = "COLLECTION"
+        instance.instance_collection = container
+        instance.name = self.instance_name(asset)
+        self.copy_asset(container, instance)
+        return instance
+
     def create_placeholder(self, asset_model, transform, source) -> JbObject:
         pack_name = asset_model.pack_name
         asset_name = asset_model.asset_name

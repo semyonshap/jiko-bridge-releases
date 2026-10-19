@@ -2,7 +2,8 @@ import re
 from typing import Optional
 
 import c4d
-from jiko_bridge_c4d.jb_types import JbContainer, JbData, JbMaterial, JbObject, JbSceneBase
+from jiko_bridge_c4d.jb_types import JbContainer, JbData, JbMaterial, JbObject
+from jiko_bridge_c4d.scene.jb_scene_viewport import JbSceneViewport
 
 # Visible states of a Cinema 4D object: shown, hidden, or whatever its parent gives it.
 VISIBLE_ON = 0
@@ -10,27 +11,8 @@ VISIBLE_OFF = 1
 VISIBLE_DEFAULT = 2
 
 
-class JbSceneObjects(JbSceneBase):
+class JbSceneObjects(JbSceneViewport):
     """Traversal and querying of Cinema 4D object hierarchies."""
-
-    def get_selection(self) -> list[JbObject | JbMaterial]:
-        result = []
-        materials = self.source.GetActiveMaterials()
-        if materials:
-            result.extend(materials)
-        objects = self.source.GetActiveObjects(c4d.GETACTIVEOBJECTFLAGS_0)
-        if objects:
-            result.extend(objects)
-
-        return result
-
-    def clear_selection(self) -> None:
-        """Drop the selection of the document."""
-        self.source.SetActiveObject(None, c4d.SELECTION_NEW)
-
-    def frame_geometry(self) -> None:
-        """Move the view onto the geometry the scene currently shows."""
-        c4d.CallCommand(12288)
 
     def is_container(self, obj) -> bool:
         if not isinstance(obj, c4d.BaseObject):

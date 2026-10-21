@@ -33,10 +33,11 @@ class JbSceneFile(JbSceneCamera):
         source = source_path(file.filepath)
         cameras = self._fbx_cameras(source)
         meters = self._import_meters_per_unit(file)
-        geometry = self._load_geometry(source, meters, report=not cameras)
+        geometry = self._load_geometry(source, report=not cameras)
         if geometry is None:
             return cameras
         self._fbx_placeholders(geometry)
+        self._convert_units(geometry, meters)
         self._convert_geometry(source, geometry)
         return True
 
@@ -92,14 +93,38 @@ class JbSceneFile(JbSceneCamera):
         )
         return placeholder, transform
 
+    def _scale_placements(self, geometry: hou.Geometry, meters_per_unit: float) -> None:
+        """Convert the translation of every placeholder matrix from file units into metres."""
+        transform = geometry.findPrimAttrib("jiko_transform")
+        if transform is None:
+            return
+        for prim in geometry.prims():
+            values = cast(tuple[float, ...], prim.attribValue(transform))
+            if not any(values):
+                continue
+            matrix = hou.Matrix4(values)
+            for column in range(3):
+                matrix.setAt(3, column, values[12 + column] * meters_per_unit)
+            prim.setAttribValue(transform, matrix.asTuple())
+
+    def _convert_units(self, geometry: hou.Geometry, meters_per_unit: float) -> None:
+        """Bring the points and the placement matrices of a file from its units into metres."""
+        if abs(meters_per_unit - 1.0) < 1e-9:
+            return
+        self._scale_placements(geometry, meters_per_unit)
+        scale = hou.Vector3(meters_per_unit, meters_per_unit, meters_per_unit)
+        geometry.transform(hou.hmath.buildScale(scale))
+
     def _import_alembic(self, file) -> bool:
         """Convert an Alembic file, marking the quads its placeholders ask for."""
         source = source_path(file.filepath)
-        geometry = self._load_geometry(source, self._import_meters_per_unit(file))
+        meters = self._import_meters_per_unit(file)
+        geometry = self._load_geometry(source)
         if geometry is None:
             return False
         self._alembic_names(geometry)
         self._alembic_placeholders(geometry)
+        self._convert_units(geometry, meters)
         self._convert_geometry(source, geometry)
         return True
 
@@ -129,10 +154,8 @@ class JbSceneFile(JbSceneCamera):
             matrix = hou.Matrix4(packed)
             prim.setAttribValue(transform, matrix.asTuple())
 
-    def _load_geometry(
-        self, source: str, meters_per_unit: float = 1.0, report: bool = True
-    ) -> hou.Geometry | None:
-        """Geometry of one convertible file, or None when the file cannot be read."""
+    def _load_geometry(self, source: str, report: bool = True) -> hou.Geometry | None:
+        """Geometry of one convertible file in its own units, or None when it cannot be read."""
         geometry = hou.Geometry()
         try:
             geometry.loadFromFile(source)
@@ -140,10 +163,6 @@ class JbSceneFile(JbSceneCamera):
             if report:
                 self.message(f"Cannot read model file: {source} ({error})")
             return None
-
-        if abs(meters_per_unit - 1.0) > 1e-9:
-            scale = hou.Vector3(meters_per_unit, meters_per_unit, meters_per_unit)
-            geometry.transform(hou.hmath.buildScale(scale))
 
         return geometry
 

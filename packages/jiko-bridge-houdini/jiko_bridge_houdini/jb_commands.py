@@ -7,6 +7,7 @@ from jiko_bridge_houdini.jb_types import (
     JbAssetExporterBase,
     JbAssetImporterBase,
     JbAssetPreviewBase,
+    JbAssetSelectBase,
     JbAssetSoloBase,
     JbSource,
 )
@@ -50,6 +51,13 @@ class JbAssetPreview(JbAssetPreviewBase):
     settings_class = JbSettings
 
 
+class JbAssetSelect(JbAssetSelectBase):
+    """Select the assets of the scene selection in Jiko Bridge."""
+
+    scene_class = JbScene
+    settings_class = JbSettings
+
+
 class JbAssetSolo(JbAssetSoloBase):
     scene_class = JbScene
     settings_class = JbSettings
@@ -72,6 +80,7 @@ class JbCommands:
         self.asset_import = JbAssetImporter(source)
         self.asset_export = JbAssetExporter(source)
         self.asset_preview = JbAssetPreview(source)
+        self.asset_select = JbAssetSelect(source)
         self.asset_solo = JbAssetSolo(source)
 
     def import_assets(self) -> None:
@@ -85,6 +94,10 @@ class JbCommands:
     def preview_asset(self) -> None:
         """Store the viewport capture as the preview of the selected asset."""
         self.asset_preview.preview_asset()
+
+    def select_asset(self) -> None:
+        """Select the assets of the scene selection in Jiko Bridge."""
+        self.asset_select.select_asset()
 
     def solo(self) -> None:
         """Isolate the assets of the selection."""

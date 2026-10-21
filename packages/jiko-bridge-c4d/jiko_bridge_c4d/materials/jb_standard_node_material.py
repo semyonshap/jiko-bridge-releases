@@ -5,6 +5,7 @@ from jiko_bridge_c4d.materials.jb_base_node_material import JbBaseNodeMaterial
 C4D_NODESPACE = "net.maxon.nodespace.standard"
 C4D_BSDF = "net.maxon.render.node.bsdf"
 C4D_IMAGE = "net.maxon.pattern.node.generator.image"
+C4D_NORMAL = "net.maxon.render.node.normal"
 C4D_END = "net.maxon.render.node.material"
 
 # BSDF node input port IDs (short names)
@@ -25,6 +26,10 @@ PORT_MAT_BSDFLAYER = "bsdflayer"
 # Image node port IDs
 PORT_IMG_URL = "url"
 PORT_IMG_RESULT = "result"
+
+# Normal node port IDs
+PORT_NORMAL_INPUT = "color"
+PORT_NORMAL_RESULT = "result"
 
 
 class JbStandardNodeMaterial(JbBaseNodeMaterial):
@@ -74,7 +79,11 @@ class JbStandardNodeMaterial(JbBaseNodeMaterial):
         img_out = self._make_image_node("normal", path)
         if img_out is None:
             return
-        self._connect_port(img_out, self._bsdf, PORT_BSDF_NORMAL)
+        nm, _ = self.find_or_add_node(self._graph, C4D_NORMAL)
+        self._connect_port(img_out, nm, PORT_NORMAL_INPUT)
+        nm_out = self.get_output_ports(nm, PORT_NORMAL_RESULT)
+        if nm_out is not None:
+            self._connect_port(nm_out, self._bsdf, PORT_BSDF_NORMAL)
 
     def _wire_emissive(self, path) -> None:
         img_out = self._make_image_node("emissive", path)

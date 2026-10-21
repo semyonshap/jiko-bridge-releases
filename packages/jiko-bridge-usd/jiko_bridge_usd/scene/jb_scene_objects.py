@@ -33,11 +33,12 @@ class JbSceneObjects(JbSceneBase):
             if layer.dirty and not layer.Save():
                 raise RuntimeError(f"Cannot save asset layer: {layer.identifier}")
 
-    def set_layer_metrics(self, layer: Sdf.Layer) -> None:
-        """Set the stage metrics every layer of an asset carries."""
-        stage = Usd.Stage.Open(layer)
-        UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
-        UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    def configure_scene(self, scene, source) -> None:
+        """Copy the units and the up axis of a source stage onto a new layer or stage."""
+        host = source if isinstance(source, Usd.Stage) else Usd.Stage.Open(source)
+        stage = scene if isinstance(scene, Usd.Stage) else Usd.Stage.Open(scene)
+        UsdGeom.SetStageUpAxis(stage, UsdGeom.GetStageUpAxis(host))
+        UsdGeom.SetStageMetersPerUnit(stage, UsdGeom.GetStageMetersPerUnit(host))
 
     @staticmethod
     def reference(prim: Usd.Prim, source_file: str, source_path: str) -> None:

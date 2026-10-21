@@ -25,6 +25,13 @@ class JbScene(JBSceneTemp):
             return self._source
         return bpy.context
 
+    def configure_scene(self, scene: bpy.types.Scene, source: bpy.types.Scene) -> None:
+        """Copy the units of a source Blender scene onto a new one."""
+        host = source.unit_settings
+        scene.unit_settings.system = host.system
+        scene.unit_settings.scale_length = host.scale_length
+        scene.unit_settings.length_unit = host.length_unit
+
     def finish_asset(self, asset: AssetModel) -> None:
         """Merge the duplicates Blender makes when one material is imported again."""
         if asset.files_of("material"):

@@ -3,6 +3,7 @@
   <toolshelf name="jiko_bridge" label="Jiko Bridge">
     <memberTool name="jiko_bridge_import"/>
     <memberTool name="jiko_bridge_solo"/>
+    <memberTool name="jiko_bridge_select"/>
     <memberTool name="jiko_bridge_preview"/>
     <memberTool name="jiko_bridge_settings"/>
     <memberTool name="jiko_bridge_reload"/>
@@ -21,6 +22,14 @@ JbUiCommands().import_assets()
 from jiko_bridge_houdini import JbUiCommands
 
 JbUiCommands().solo()
+]]></script>
+  </tool>
+
+  <tool name="jiko_bridge_select" label="Select in Bridge" icon="BUTTONS_search">
+    <script scriptType="python"><![CDATA[
+from jiko_bridge_houdini import JbUiCommands
+
+JbUiCommands().select_asset()
 ]]></script>
   </tool>
 

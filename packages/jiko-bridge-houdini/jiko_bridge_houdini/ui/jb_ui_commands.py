@@ -36,6 +36,12 @@ class JbUiCommands:
                 "icon": "BUTTONS_render",
                 "script": self.preview_asset,
             },
+            "ne": {
+                "type": "script_action",
+                "label": "Select in Bridge",
+                "icon": "BUTTONS_search",
+                "script": self.select_asset,
+            },
             "s": {
                 "type": "script_action",
                 "label": "Settings",
@@ -57,7 +63,14 @@ class JbUiCommands:
 
     def preview_asset(self, **_kwargs) -> None:
         """Store the viewport capture as the preview of the selected asset."""
-        JbCommands(get_sublayer_node()).preview_asset()
+        preview = JbCommands(get_sublayer_node()).asset_preview
+        if not hou.ui.displayConfirmation(preview.preview_message()):
+            return
+        preview.preview_asset()
+
+    def select_asset(self, **_kwargs) -> None:
+        """Select the assets of the scene selection in Jiko Bridge."""
+        JbCommands(get_sublayer_node()).select_asset()
 
     def open_settings(self, **_kwargs) -> None:
         """Show the settings dialog of the plugin."""

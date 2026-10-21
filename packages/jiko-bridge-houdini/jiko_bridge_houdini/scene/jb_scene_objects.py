@@ -40,4 +40,3 @@ class JbSceneObjects(JbSceneViewport):
     def get_parent(self, _obj: JbData) -> None:
         """Prims of a layer are authored flat, so an object has no parent there."""
         return None
-

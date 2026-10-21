@@ -66,7 +66,7 @@ class JbSceneAsset(JbSceneObjects):
 
     def write_asset(self, data, asset, file=None) -> None:
         fields = asset.to_dict()
-        asset_type = file.asset_type if file is not None else asset.active_type
+        asset_type = file.asset_type if file is not None else asset.asset_type
         if asset_type:
             fields["assetType"] = asset_type
         if isinstance(data, JbObject):

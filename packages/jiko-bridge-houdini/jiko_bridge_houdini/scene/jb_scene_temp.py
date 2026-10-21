@@ -37,7 +37,8 @@ class JbSceneTemp(JbSceneContainer):
         self._temp = Usd.Stage.CreateInMemory()
         self._cameras = Usd.Stage.CreateInMemory()
         self._temp_layer = None
-        self.usd_scene.set_layer_metrics(self._cameras.GetRootLayer())
+        self.configure_scene(self._temp.GetRootLayer(), self.source)
+        self.configure_scene(self._cameras.GetRootLayer(), self.source)
         try:
             yield self._temp
         finally:

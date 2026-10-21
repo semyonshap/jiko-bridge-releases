@@ -78,7 +78,8 @@ class JbUiCommands:
 
     def preview_asset(self):
         """Store the viewport capture as the preview of the selected asset."""
-        self.asset_preview.preview_asset()
+        if c4d.gui.QuestionDialog(self.asset_preview.preview_message()):
+            self.asset_preview.preview_asset()
 
     def solo(self):
         """Solo mode with history"""

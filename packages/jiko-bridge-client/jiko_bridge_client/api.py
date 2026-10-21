@@ -1,6 +1,7 @@
 import json
 import os
 import platform
+import time
 import urllib.error
 import urllib.request
 from typing import Optional
@@ -9,6 +10,7 @@ from .logger import get_logger, log_http
 from .models import AssetModel
 
 DEFAULT_PORT = 5174
+PROBE_INTERVAL = 5.0
 
 logger = get_logger(__name__)
 
@@ -44,6 +46,8 @@ class JbAPI:
 
     def __init__(self, host: str = "localhost", port: Optional[int] = None):
         self.base_url = f"http://{host}:{port or _get_port()}"
+        self._available = False
+        self._checked_at = 0.0
 
     def _request(
         self,
@@ -52,6 +56,12 @@ class JbAPI:
         method: str = "GET",
         timeout: int = 15,
     ) -> Optional[dict]:
+        if not self.is_available():
+            logger.error(
+                "Jiko Bridge is unavailable, the request was cancelled: %s %s", method, endpoint
+            )
+            return None
+
         data = json.dumps(payload).encode() if payload is not None else None
         headers = {"Content-Type": "application/json"} if data else {}
         req = urllib.request.Request(
@@ -78,6 +88,23 @@ class JbAPI:
         """Query an asset endpoint and decode the reply into an asset."""
         data = (self._request(endpoint, payload, method, timeout) or {}).get("data")
         return AssetModel.from_dict(data) if data else None
+
+    def is_available(self, timeout: int = 3) -> bool:
+        """Whether the Jiko Bridge API answers right now, probed at most once per interval."""
+        if time.monotonic() - self._checked_at < PROBE_INTERVAL:
+            return self._available
+
+        self._available = self._probe(timeout)
+        self._checked_at = time.monotonic()
+        return self._available
+
+    def _probe(self, timeout: int) -> bool:
+        """Ask the health endpoint of the bridge once."""
+        try:
+            with urllib.request.urlopen(f"{self.base_url}/api/health", timeout=timeout):
+                return True
+        except (urllib.error.URLError, OSError):
+            return False
 
     def get_active_asset(self) -> Optional[AssetModel]:
         """Get the currently active asset based on selection or context."""

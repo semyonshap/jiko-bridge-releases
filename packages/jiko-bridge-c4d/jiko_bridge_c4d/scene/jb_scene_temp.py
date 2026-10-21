@@ -11,17 +11,14 @@ class JbSceneTemp(JbSceneInstance):
         self._temp_source = None
 
     @contextmanager
-    def temp_source(self, objects=None, unit_scale=c4d.DOCUMENT_UNIT_CM, debug=False):
+    def temp_source(self, objects=None, debug=False):
         if objects:
             tmp_doc = c4d.documents.IsolateObjects(self.source, objects)
         else:
             tmp_doc = c4d.documents.BaseDocument()
 
         self._temp_source = tmp_doc
-
-        unit_scale_data = c4d.UnitScaleData()
-        unit_scale_data.SetUnitScale(1, unit_scale)
-        tmp_doc[c4d.DOCUMENT_DOCUNIT] = unit_scale_data
+        self.configure_scene(tmp_doc, self.source)
 
         try:
             yield tmp_doc

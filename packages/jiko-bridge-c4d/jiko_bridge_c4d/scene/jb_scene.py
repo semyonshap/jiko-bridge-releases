@@ -26,6 +26,12 @@ class JbScene(JbSceneFile):
             self._source = c4d.documents.GetActiveDocument()
         return self._source
 
+    def configure_scene(
+        self, scene: c4d.documents.BaseDocument, source: c4d.documents.BaseDocument
+    ) -> None:
+        """Copy the units of a source Cinema 4D document onto a new one."""
+        scene[c4d.DOCUMENT_DOCUNIT] = source[c4d.DOCUMENT_DOCUNIT]
+
     def finish_asset(self, asset: AssetModel) -> None:
         """Merge the duplicates Cinema 4D makes when one material is imported again."""
         if asset.files_of("material"):
@@ -49,7 +55,6 @@ class JbScene(JbSceneFile):
             objects=src,
             debug=False,
         ) as tmp_doc:
-            tmp_doc[c4d.DOCUMENT_DOCUNIT] = self.source[c4d.DOCUMENT_DOCUNIT]
             objects = sorted(self.walk(tmp_doc.GetObjects()), key=self.get_depth, reverse=True)
             self.replace_instances_with_placeholders(
                 objects,

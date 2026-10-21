@@ -1,9 +1,10 @@
 """Asset import workflow shared by every Jiko Bridge DCC plugin."""
 
-from typing import List, cast
+from typing import List, Optional, cast
 
 from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
 from ..contracts.jb_settings import JbSourceT
+from ..messages import format_asset_names
 from ..models import AssetFile, AssetModel
 from .jb_asset_base import JbAssetBase
 
@@ -40,21 +41,16 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
     def import_message(self) -> str:
         """Return a confirmation message based on the current selection."""
         materials, containers = self._collect_data()
+        items: list[Optional[AssetModel] | str] = []
         if materials:
             header = "Import assets for materials?"
-            names = [self.materials.get_material_name(material) for material in materials]
+            items = [self.materials.get_material_name(material) for material in materials]
         elif containers:
             header = "Reimport assets?"
-            names = [
-                asset.asset_name
-                for asset in (self.scene.read_asset(container) for container in containers)
-                if asset is not None
-            ]
+            items = [self.scene.read_asset(container) for container in containers]
         else:
             return "Import active asset from Jiko Bridge."
-        found = [name for name in names if name]
-        more = f" and {len(found) - 2} more..." if len(found) > 2 else ""
-        return f"{header}\n{', '.join(found[:2])}{more}"
+        return f"{header}\n{format_asset_names(items)}"
 
     def _collect_data(
         self, objects: list[JbObjectT] | None = None
@@ -97,7 +93,7 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         asset_model = self.scene.read_asset(container)
         if not asset_model:
             return None
-        asset_model.active_type = None
+        asset_model.asset_type = None
         return self.api.get_asset(asset_model)
 
     def _import_models(self, asset: AssetModel) -> None:

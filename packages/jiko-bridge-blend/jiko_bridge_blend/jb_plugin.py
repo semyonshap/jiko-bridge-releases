@@ -171,6 +171,11 @@ class JB_OT_AssetPreview(bpy.types.Operator):  # pylint: disable=invalid-name
     bl_description = "Store the current view as the preview of the selected asset"
     bl_options = {"REGISTER", "UNDO"}
 
+    def invoke(self, context, event):
+        """Show a confirmation dialog before capturing."""
+        preview = JbAssetPreview(context)
+        return context.window_manager.invoke_confirm(self, event, message=preview.preview_message())
+
     def execute(self, context):
         """Capture the current view for the selected asset."""
         JbAssetPreview(context).preview_asset()

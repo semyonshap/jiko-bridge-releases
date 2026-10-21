@@ -21,3 +21,7 @@ class JbScene(JbSceneInstance):
     def up_axis(self) -> str:
         """Up axis the scene writes into exported files."""
         return "Y"
+
+    def get_selection(self) -> list:
+        """The shared USD scene has no viewport, the host scene supplies the selection."""
+        return []

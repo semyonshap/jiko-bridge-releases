@@ -5,6 +5,7 @@ from typing import List, cast
 
 from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
 from ..contracts.jb_settings import JbSourceT
+from ..messages import format_asset_names
 from ..models import AssetFile, AssetModel
 from .jb_asset_base import JbAssetBase
 
@@ -31,7 +32,8 @@ class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         """Return a confirmation message based on the current selection and asset containers."""
         selected_objects, asset_containers = self._collect_data()
         if asset_containers:
-            return "Update existing assets?\n" f"{len(asset_containers)} asset(s) will be updated"
+            assets = [self.scene.read_asset(container) for container in asset_containers]
+            return f"Update existing assets?\n{format_asset_names(assets)}"
 
         if selected_objects:
             return (

@@ -37,6 +37,7 @@ from .contracts.jb_scene import (
 )
 from .contracts.jb_settings import JbSettingsABC
 from .logger import JB_ENV, get_logger, log_not_implemented
+from .messages import format_asset_names
 from .models import AssetFile, AssetModel, JbPlaceholderInfo, PropertyValue
 
 __version__ = "1.0.0"
@@ -55,6 +56,8 @@ __all__ = [
     "get_logger",
     "log_not_implemented",
     "JB_ENV",
+    # messages
+    "format_asset_names",
     # contracts
     "JbSceneABC",
     "JbSceneBaseABC",

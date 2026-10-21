@@ -10,12 +10,16 @@ class JbSceneBase(JbSceneContract):
         self._source = source
         self.settings = JbSettings(source)
         self._containers = {}
-        self.usd_scene = JbUsdScene(source, self.settings)
+        self.usd_scene = JbUsdScene(source.stage(), self.settings)
 
     @property
     def source(self):
         """The sublayer node the plugin works in, its own local scene."""
         return self._source
+
+    def configure_scene(self, scene, source) -> None:
+        """Copy the units and the up axis of the Houdini project stage onto a new scene."""
+        self.usd_scene.configure_scene(scene, source.stage())
 
     def container_key(self, container) -> str:
         """Stable key of one container, unique inside the scene."""

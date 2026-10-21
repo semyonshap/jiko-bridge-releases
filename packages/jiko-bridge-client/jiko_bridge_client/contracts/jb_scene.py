@@ -62,6 +62,11 @@ class JbSceneBaseABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
         log_not_implemented(self.logger)
         return "Y"
 
+    @abstractmethod
+    def configure_scene(self, scene: Any, source: Any) -> None:
+        """Copy the units and the up axis of a source scene onto a new scene."""
+        log_not_implemented(self.logger)
+
 
 class JbSceneViewportABC(
     JbSceneBaseABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT],

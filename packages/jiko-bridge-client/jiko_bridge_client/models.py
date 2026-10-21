@@ -61,7 +61,7 @@ class AssetModel:
     vault_name: Optional[str] = None
     pack_name: Optional[str] = None
     asset_name: Optional[str] = None
-    active_type: Optional[str] = field(default=None, compare=False)
+    asset_type: Optional[str] = field(default=None, compare=False)
     files: List[AssetFile] = field(default_factory=list, compare=False)
     properties: Dict[str, PropertyValue] = field(default_factory=dict, compare=False)
 
@@ -119,7 +119,7 @@ class AssetModel:
         cls,
         pack_name: Optional[str],
         asset_name: Optional[str],
-        active_type: Optional[str] = None,
+        asset_type: Optional[str] = None,
         vault_name: Optional[str] = None,
     ) -> Optional["AssetModel"]:
         """Build an asset from the fields a container stores, or None if incomplete."""
@@ -128,7 +128,7 @@ class AssetModel:
         return cls(
             pack_name=pack_name,
             asset_name=asset_name,
-            active_type=active_type,
+            asset_type=asset_type,
             vault_name=vault_name,
         )
 
@@ -148,8 +148,8 @@ class AssetModel:
         result: Dict[str, Any] = {}
 
         files = list(self.files)
-        if self.active_type:
-            files.append(AssetFile(asset_type=self.active_type))
+        if self.asset_type:
+            files.append(AssetFile(asset_type=self.asset_type))
 
         if self.vault_name:
             result["vaultName"] = self.vault_name

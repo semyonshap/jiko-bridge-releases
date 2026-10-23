@@ -16,7 +16,7 @@ class JBSceneTemp(JbSceneFile):
         if not isinstance(temp, bpy.types.Scene):
             raise TypeError("temp must be a Scene")
 
-        self.configure_scene(temp, self.source.scene)
+        self.configure_new_scene(temp)
 
         try:
             with self.source.temp_override(scene=temp):

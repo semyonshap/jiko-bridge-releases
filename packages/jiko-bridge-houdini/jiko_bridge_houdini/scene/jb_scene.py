@@ -11,8 +11,6 @@ from jiko_bridge_houdini.scene.jb_scene_file import JbSceneFile
 class JbScene(JbSceneFile):
     """Houdini implementation of jb_scene operations."""
 
-    up_axis = "Y"
-
     materials: JbMaterialImporter
 
     def __init__(self, source: JbSource):

@@ -8,15 +8,13 @@ from jiko_bridge_usd.jb_types import (
     JbData,
     JbMaterial,
     JbObject,
-    JbSceneBase,
 )
+from jiko_bridge_usd.scene.jb_scene_base import JbSceneBase
 from pxr import Sdf, Tf, Usd, UsdGeom
 
 
 class JbSceneObjects(JbSceneBase):
     """USD implementation of the object operations shared by USD based DCCs."""
-
-    _containers: dict[AssetModel, Usd.Stage]
 
     @staticmethod
     def container_root(container: JbContainer) -> str:
@@ -33,12 +31,11 @@ class JbSceneObjects(JbSceneBase):
             if layer.dirty and not layer.Save():
                 raise RuntimeError(f"Cannot save asset layer: {layer.identifier}")
 
-    def configure_scene(self, scene, source) -> None:
-        """Copy the units and the up axis of a source stage onto a new layer or stage."""
-        host = source if isinstance(source, Usd.Stage) else Usd.Stage.Open(source)
+    def configure_new_scene(self, scene) -> None:
+        """Apply the units and the up axis of this scene to a new layer or stage."""
         stage = scene if isinstance(scene, Usd.Stage) else Usd.Stage.Open(scene)
-        UsdGeom.SetStageUpAxis(stage, UsdGeom.GetStageUpAxis(host))
-        UsdGeom.SetStageMetersPerUnit(stage, UsdGeom.GetStageMetersPerUnit(host))
+        UsdGeom.SetStageUpAxis(stage, getattr(UsdGeom.Tokens, self.up_axis.lower()))
+        UsdGeom.SetStageMetersPerUnit(stage, self.meters_per_unit)
 
     @staticmethod
     def reference(prim: Usd.Prim, source_file: str, source_path: str) -> None:

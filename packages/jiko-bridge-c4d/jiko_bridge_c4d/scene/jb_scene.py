@@ -8,6 +8,20 @@ from jiko_bridge_c4d.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_c4d.scene.jb_scene_file import JbSceneFile
 from jiko_bridge_client import AssetModel, JbExportResult
 
+# Metres in one unit of each Cinema 4D document unit.
+UNIT_METERS = {
+    c4d.DOCUMENT_UNIT_KM: 1000.0,
+    c4d.DOCUMENT_UNIT_M: 1.0,
+    c4d.DOCUMENT_UNIT_CM: 0.01,
+    c4d.DOCUMENT_UNIT_MM: 0.001,
+    c4d.DOCUMENT_UNIT_MICRO: 0.000001,
+    c4d.DOCUMENT_UNIT_NM: 0.000000001,
+    c4d.DOCUMENT_UNIT_MILE: 1609.344,
+    c4d.DOCUMENT_UNIT_YARD: 0.9144,
+    c4d.DOCUMENT_UNIT_FOOT: 0.3048,
+    c4d.DOCUMENT_UNIT_INCH: 0.0254,
+}
+
 
 class JbScene(JbSceneFile):
     """High-level import / export operations for the active C4D scene."""
@@ -26,11 +40,17 @@ class JbScene(JbSceneFile):
             self._source = c4d.documents.GetActiveDocument()
         return self._source
 
-    def configure_scene(
-        self, scene: c4d.documents.BaseDocument, source: c4d.documents.BaseDocument
-    ) -> None:
-        """Copy the units of a source Cinema 4D document onto a new one."""
-        scene[c4d.DOCUMENT_DOCUNIT] = source[c4d.DOCUMENT_DOCUNIT]
+    @property
+    def meters_per_unit(self) -> float:
+        """Metres in one unit of the active Cinema 4D document."""
+        scale, unit = self.source[c4d.DOCUMENT_DOCUNIT].GetUnitScale()
+        return UNIT_METERS.get(unit, 0.01) * scale
+
+    def configure_new_scene(self, scene: c4d.documents.BaseDocument) -> None:
+        """Apply the units of this scene to a new Cinema 4D document."""
+        unit = c4d.UnitScaleData()
+        unit.SetUnitScale(self.meters_per_unit, c4d.DOCUMENT_UNIT_M)
+        scene[c4d.DOCUMENT_DOCUNIT] = unit
 
     def finish_asset(self, asset: AssetModel) -> None:
         """Merge the duplicates Cinema 4D makes when one material is imported again."""

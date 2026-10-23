@@ -1,6 +1,7 @@
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import JbSceneBase as JbSceneContract
 from jiko_bridge_usd import JbScene as JbUsdScene
+from pxr import UsdGeom
 
 
 class JbSceneBase(JbSceneContract):
@@ -10,17 +11,26 @@ class JbSceneBase(JbSceneContract):
         self._source = source
         self.settings = JbSettings(source)
         self._containers = {}
-        self.usd_scene = JbUsdScene(source.stage(), self.settings)
+        self.usd_scene = JbUsdScene(source, self.settings, self.up_axis, self.meters_per_unit)
 
     @property
     def source(self):
         """The sublayer node the plugin works in, its own local scene."""
         return self._source
 
-    def configure_scene(self, scene, source) -> None:
-        """Copy the units and the up axis of the Houdini project stage onto a new scene."""
-        self.usd_scene.configure_scene(scene, source.stage())
+    @property
+    def up_axis(self) -> str:
+        """Up axis the Houdini project stage declares."""
+        return UsdGeom.GetStageUpAxis(self.source.stage()).upper()
 
+    @property
+    def meters_per_unit(self) -> float:
+        """Metres in one unit of the Houdini project stage."""
+        return UsdGeom.GetStageMetersPerUnit(self.source.stage())
+
+    def configure_new_scene(self, scene) -> None:
+        """Apply the units and the up axis of the project to a new layer or stage."""
+        self.usd_scene.configure_new_scene(scene)
     def container_key(self, container) -> str:
         """Stable key of one container, unique inside the scene."""
         return self.usd_scene.container_key(container)

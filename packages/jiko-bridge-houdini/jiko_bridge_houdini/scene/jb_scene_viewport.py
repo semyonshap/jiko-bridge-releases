@@ -43,15 +43,27 @@ class JbSceneViewport(JbSceneBase):
             return None
 
         path = self.settings.get_cache_file("png", self.capture_prefix)
+        viewport = viewer.curViewport()
         settings = viewer.flipbookSettings().stash()
         settings.output(path)
         settings.outputToMPlay(False)
         settings.appendFramesToCurrent(False)
         settings.useResolution(True)
         settings.resolution((self.capture_size, self.capture_size))
+        settings.outputZoom(100)
+        settings.useSheetSize(False)
+        settings.cropOutMaskOverlay(True)
+        settings.visibleTypes(hou.flipbookObjectType.GeoOnly)
         settings.frameRange((hou.frame(), hou.frame()))
+        settings.antialias(hou.flipbookAntialias.HighQuality)
+        settings.beautyPassOnly(True)
 
-        viewer.flipbook(viewer.curViewport(), settings)
+        selection = viewer.currentSceneGraphSelection()
+        viewer.setCurrentSceneGraphSelection(())
+        try:
+            viewer.flipbook(viewport, settings)
+        finally:
+            viewer.setCurrentSceneGraphSelection(selection)
 
         if not Path(path).is_file():
             self.logger.warning("Cannot save the viewport capture to %s", path)

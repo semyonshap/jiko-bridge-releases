@@ -42,7 +42,7 @@ class JbSceneContainer(JbSceneAsset):
                 raise RuntimeError(f"Cannot open asset layer: {path}")
             if not layer.rootPrims:
                 layer.Clear()
-                self.configure_scene(layer, self.source)
+                self.configure_new_scene(layer)
             container = Usd.Stage.Open(layer)
             self._containers[asset] = container
         root = f"/{Tf.MakeValidIdentifier(self.container_name(asset))}"
@@ -59,7 +59,7 @@ class JbSceneContainer(JbSceneAsset):
         """Empty the root layer of one container and restore the metrics clearing drops."""
         layer = container.GetRootLayer()
         layer.Clear()
-        self.configure_scene(layer, self.source)
+        self.configure_new_scene(layer)
 
     def get_container_from_data(self, data) -> JbContainer | None:
         if isinstance(data, JbContainer):

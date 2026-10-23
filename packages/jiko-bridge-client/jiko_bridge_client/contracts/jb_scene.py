@@ -62,9 +62,16 @@ class JbSceneBaseABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
         log_not_implemented(self.logger)
         return "Y"
 
+    @property
     @abstractmethod
-    def configure_scene(self, scene: Any, source: Any) -> None:
-        """Copy the units and the up axis of a source scene onto a new scene."""
+    def meters_per_unit(self) -> float:
+        """Metres in one unit of the environment the scene is authored in."""
+        log_not_implemented(self.logger)
+        return 1.0
+
+    @abstractmethod
+    def configure_new_scene(self, scene: Any) -> None:
+        """Apply the units and the up axis of this scene to a new scene."""
         log_not_implemented(self.logger)
 
 

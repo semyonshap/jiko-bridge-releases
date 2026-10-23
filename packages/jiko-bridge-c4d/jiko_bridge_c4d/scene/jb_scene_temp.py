@@ -18,7 +18,7 @@ class JbSceneTemp(JbSceneInstance):
             tmp_doc = c4d.documents.BaseDocument()
 
         self._temp_source = tmp_doc
-        self.configure_scene(tmp_doc, self.source)
+        self.configure_new_scene(tmp_doc)
 
         try:
             yield tmp_doc

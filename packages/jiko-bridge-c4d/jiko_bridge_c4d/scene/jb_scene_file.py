@@ -7,27 +7,6 @@ from jiko_bridge_c4d.jb_settings import JbSettings
 from jiko_bridge_c4d.scene.jb_scene_temp import JbSceneTemp
 from jiko_bridge_client import AssetModel, JbExportResult
 
-# Metres in one unit of each Cinema 4D document unit.
-UNIT_METERS = {
-    c4d.DOCUMENT_UNIT_KM: 1000.0,
-    c4d.DOCUMENT_UNIT_M: 1.0,
-    c4d.DOCUMENT_UNIT_CM: 0.01,
-    c4d.DOCUMENT_UNIT_MM: 0.001,
-    c4d.DOCUMENT_UNIT_MICRO: 0.000001,
-    c4d.DOCUMENT_UNIT_NM: 0.000000001,
-    c4d.DOCUMENT_UNIT_MILE: 1609.344,
-    c4d.DOCUMENT_UNIT_YARD: 0.9144,
-    c4d.DOCUMENT_UNIT_FOOT: 0.3048,
-    c4d.DOCUMENT_UNIT_INCH: 0.0254,
-}
-
-
-def meters_per_unit(doc: c4d.documents.BaseDocument) -> float:
-    """Metres in one unit of the given document."""
-    scale, unit = doc[c4d.DOCUMENT_DOCUNIT].GetUnitScale()
-    return UNIT_METERS.get(unit, 0.01) * scale
-
-
 # Rotation bringing a file written up a given axis into the Cinema 4D Y up axis.
 UP_AXIS_MATRICES = {
     "Z": c4d.utils.MatrixRotX(c4d.utils.DegToRad(-90.0)),
@@ -216,7 +195,7 @@ class JbSceneFile(JbSceneTemp):
 
         doc = self._temp_source
         if self.settings.get_convert_space():
-            self._scale_project(doc, meters_per_unit(self.source))
+            self._scale_project(doc, self.meters_per_unit)
 
             unit_scale = c4d.UnitScaleData()
             unit_scale.SetUnitScale(1, c4d.DOCUMENT_UNIT_M)
@@ -233,7 +212,7 @@ class JbSceneFile(JbSceneTemp):
             self.logger.error("FBX export failed")
             return None
 
-        meters = 1.0 if self.settings.get_convert_space() else meters_per_unit(self.source)
+        meters = 1.0 if self.settings.get_convert_space() else self.meters_per_unit
         self.logger.debug("FBX exported: %s", file_path)
         return file_path, meters
 
@@ -255,7 +234,7 @@ class JbSceneFile(JbSceneTemp):
             return None
 
         self.logger.debug("Alembic exported: %s", file_path)
-        return file_path, meters_per_unit(self.source)
+        return file_path, self.meters_per_unit
 
     def _export_obj(self, _file_path: str) -> JbExportResult:
         return None

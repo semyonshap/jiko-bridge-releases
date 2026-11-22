@@ -3,6 +3,8 @@ import os
 import sys
 from pathlib import Path
 
+import c4d
+
 if __name__ == "__main__":
     dev_root = Path(__file__).resolve().parent
     root = dev_root.parents[1]
@@ -21,6 +23,11 @@ if __name__ == "__main__":
     development = importlib.import_module("jb_development")
 
     from jiko_bridge_c4d import jb_plugin
+    from jiko_bridge_client.trace import TRACE, configure
+
+    configure(c4d.GePrint)
+    if TRACE:
+        c4d.GePrint("[JBTRACE] jiko bridge dev plugin loaded, tracing enabled")
 
     jb_plugin.registerJikoBridge()
     development.register_reload_command()

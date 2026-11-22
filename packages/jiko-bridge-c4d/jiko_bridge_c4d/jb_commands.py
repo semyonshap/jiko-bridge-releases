@@ -70,6 +70,7 @@ class JbCommands:
     def __init__(self, source: JbSource):
         self.asset_import = JbAssetImporter(source)
         self.asset_export = JbAssetExporter(source)
+        self.asset_instance = JbAssetInstance(source)
 
     def export_asset(self) -> None:
         """Export asset to Jiko Bridge."""
@@ -78,3 +79,7 @@ class JbCommands:
     def import_asset(self) -> None:
         """Import asset from Jiko Bridge."""
         return self.asset_import.import_assets()
+
+    def instance_asset(self) -> None:
+        """Instance the active asset from Jiko Bridge."""
+        return self.asset_instance.instance_asset()

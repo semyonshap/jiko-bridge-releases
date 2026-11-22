@@ -153,8 +153,24 @@ class BaseJikoBridgeTests(unittest.TestCase):
         self.scene.call_command("import_asset")
 
     def instancing(self, asset_model: Any, count: int = 5):
-        """Instance by importing the same asset multiple times."""
-        patch_obj = self.import_active_asset(asset_model=asset_model, count=count)
+        """Instance the active asset with the dedicated instance command."""
+        self.scene.clear_selection()
+
+        api_module = self.scene.import_plugin()
+
+        def injected_active_asset(*_args: Any, **_kwargs: Any) -> Any:
+            return api_module.JbAPI().get_asset(asset_model)
+
+        with patch.object(
+            api_module.JbAPI,
+            "get_active_asset",
+            autospec=True,
+            side_effect=injected_active_asset,
+        ) as patch_obj:
+            for _ in range(count):
+                self.scene.call_command("instance_asset")
+
+        self.scene.update()
         instances = self.scene.get_instance_objects()
         self.assertEqual(len(instances), count)
         return instances, patch_obj

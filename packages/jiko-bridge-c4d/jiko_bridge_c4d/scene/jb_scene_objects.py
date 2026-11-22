@@ -1,5 +1,5 @@
 import re
-from typing import Optional
+from typing import Optional, TypeGuard
 
 import c4d
 from jiko_bridge_c4d.jb_types import JbContainer, JbData, JbMaterial, JbObject
@@ -14,15 +14,20 @@ VISIBLE_DEFAULT = 2
 class JbSceneObjects(JbSceneViewport):
     """Traversal and querying of Cinema 4D object hierarchies."""
 
-    def is_container(self, obj) -> bool:
+    def is_container(self, obj) -> TypeGuard[JbContainer]:
         if not isinstance(obj, c4d.BaseObject):
+            return False
+        if obj.GetType() != c4d.Onull:
             return False
         return self.asset_of(obj) is not None
 
-    def is_material(self, obj) -> bool:
+    def is_material(self, obj) -> TypeGuard[JbMaterial]:
         return isinstance(obj, c4d.BaseMaterial)
 
-    def is_instance(self, obj) -> bool:
+    def is_object(self, obj) -> TypeGuard[JbObject]:
+        return isinstance(obj, c4d.BaseObject)
+
+    def is_instance(self, obj) -> TypeGuard[JbObject]:
         return isinstance(obj, c4d.BaseObject) and obj.CheckType(c4d.Oinstance)
 
     def walk(self, root) -> list[JbData]:

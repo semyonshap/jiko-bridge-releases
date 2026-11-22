@@ -59,7 +59,7 @@ def make_injected_create_asset(asset_model: Any, original_create_asset: Callable
                 if value is not None and hasattr(asset, key):
                     setattr(asset, key, value)
 
-            asset_type = asset_model.active_type or (
+            asset_type = asset_model.asset_type or (
                 asset_model.files[0].asset_type if asset_model.files else None
             )
             if hasattr(asset, "files") and asset_type:

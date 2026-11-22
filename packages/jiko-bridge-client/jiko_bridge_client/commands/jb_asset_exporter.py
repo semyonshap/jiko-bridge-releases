@@ -1,7 +1,6 @@
 """Asset export workflow shared by every Jiko Bridge DCC plugin."""
 
 from pathlib import Path
-from typing import List, cast
 
 from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
 from ..contracts.jb_settings import JbSourceT
@@ -19,35 +18,29 @@ class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
 
     def export_asset(self) -> None:
         """Exports an asset from the scene into Jiko Bridge."""
-        selected_objects, asset_containers = self._collect_data()
-        if asset_containers:
-            for container in asset_containers:
+        containers, objects, _, _ = self.scene.collect_selection()
+        if containers:
+            for container in containers:
                 self._update_asset(container)
-        elif selected_objects:
-            self._create_new_asset(selected_objects)
+        elif objects:
+            self._create_new_asset(objects)
         else:
             self._export_project()
 
     def export_message(self) -> str:
         """Return a confirmation message based on the current selection and asset containers."""
-        selected_objects, asset_containers = self._collect_data()
-        if asset_containers:
-            assets = [self.scene.read_asset(container) for container in asset_containers]
+        containers, objects, _, _ = self.scene.collect_selection()
+        if containers:
+            assets = [self.scene.read_asset(container) for container in containers]
             return f"Update existing assets?\n{format_asset_names(assets)}"
 
-        if selected_objects:
+        if objects:
             return (
                 "No asset containers found in selection. "
-                f"Create new asset with {len(selected_objects)} object(s)?"
+                f"Create new asset with {len(objects)} object(s)?"
             )
 
         return "Export project."
-
-    def _collect_data(self) -> tuple[list[JbObjectT | JbContainerT], list[JbContainerT]]:
-        selected_objects = cast(List[JbObjectT | JbContainerT], self.scene.get_selection())
-        return selected_objects, self.scene.get_containers_from_objects(
-            cast(List[JbObjectT], selected_objects)
-        )
 
     def _update_asset(self, container: JbContainerT) -> None:
         asset_model = self.scene.read_asset(container)
@@ -104,7 +97,7 @@ class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
 
         self.api.update_asset(asset)
 
-    def _create_new_asset(self, objects: list[JbObjectT | JbContainerT]) -> None:
+    def _create_new_asset(self, objects: list[JbObjectT]) -> None:
         fmt = self.settings_class(self.source).get_export_format()
 
         exported = self.scene.export_with_temp(objects, fmt)
@@ -126,7 +119,7 @@ class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
 
         for file in asset.files:
             container = self.scene.create_container(asset, file)
-            self.scene.move_objects_to_container(cast(List[JbObjectT], objects), container)
+            self.scene.move_objects_to_container(objects, container)
             self.logger.info(
                 "Asset '%s' created with type '%s'.", asset.asset_name, file.asset_type
             )

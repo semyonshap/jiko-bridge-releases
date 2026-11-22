@@ -1,8 +1,8 @@
 """USD scene objects: traversal, references, renames and object classification."""
 
 import os
+from typing import TypeGuard
 
-from jiko_bridge_client import AssetModel
 from jiko_bridge_usd.jb_types import (
     JbContainer,
     JbData,
@@ -110,13 +110,16 @@ class JbSceneObjects(JbSceneBase):
                         [renamed if target == path else target for target in targets]
                     )
 
-    def is_container(self, obj) -> bool:
+    def is_container(self, obj) -> TypeGuard[JbContainer]:
         return self.asset_of(obj) is not None
 
-    def is_material(self, obj) -> bool:
+    def is_object(self, obj) -> TypeGuard[JbObject]:
+        return isinstance(obj, JbObject)
+
+    def is_material(self, obj) -> TypeGuard[JbMaterial]:
         return isinstance(obj, JbObject) and bool(obj) and obj.IsA("Material")
 
-    def is_instance(self, obj) -> bool:
+    def is_instance(self, obj) -> TypeGuard[JbObject]:
         return isinstance(obj, JbObject) and bool(obj) and obj.IsInstance()
 
     def instance_root(self, obj) -> JbObject | None:

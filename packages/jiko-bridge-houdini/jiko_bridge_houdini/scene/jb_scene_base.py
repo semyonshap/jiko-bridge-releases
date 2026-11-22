@@ -1,4 +1,7 @@
+from typing import TypeGuard
+
 from jiko_bridge_houdini.jb_settings import JbSettings
+from jiko_bridge_houdini.jb_types import JbContainer, JbMaterial, JbObject
 from jiko_bridge_houdini.jb_types import JbSceneBase as JbSceneContract
 from jiko_bridge_usd import JbScene as JbUsdScene
 from pxr import UsdGeom
@@ -31,6 +34,7 @@ class JbSceneBase(JbSceneContract):
     def configure_new_scene(self, scene) -> None:
         """Apply the units and the up axis of the project to a new layer or stage."""
         self.usd_scene.configure_new_scene(scene)
+
     def container_key(self, container) -> str:
         """Stable key of one container, unique inside the scene."""
         return self.usd_scene.container_key(container)
@@ -51,15 +55,19 @@ class JbSceneBase(JbSceneContract):
         """Rename the given object in the scene."""
         self.usd_scene.rename_object(obj, name)
 
-    def is_container(self, obj) -> bool:
+    def is_container(self, obj) -> TypeGuard[JbContainer]:
         """Whether the given data is one of the scene's asset containers."""
         return self.usd_scene.is_container(obj)
 
-    def is_material(self, obj) -> bool:
+    def is_material(self, obj) -> TypeGuard[JbMaterial]:
         """Whether the given data is a material of the scene."""
         return self.usd_scene.is_material(obj)
 
-    def is_instance(self, obj) -> bool:
+    def is_object(self, obj) -> TypeGuard[JbObject]:
+        """Whether the given data is an object of the scene, not a container or a material."""
+        return self.usd_scene.is_object(obj)
+
+    def is_instance(self, obj) -> TypeGuard[JbObject]:
         """Whether the object instances another asset instead of holding its own data."""
         return self.usd_scene.is_instance(obj)
 

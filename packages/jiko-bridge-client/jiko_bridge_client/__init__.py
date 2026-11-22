@@ -39,6 +39,7 @@ from .contracts.jb_settings import JbSettingsABC
 from .logger import JB_ENV, get_logger, log_not_implemented
 from .messages import format_asset_names
 from .models import AssetFile, AssetModel, JbPlaceholderInfo, PropertyValue
+from .trace import TRACE, Traced, configure, traced
 
 __version__ = "1.0.0"
 
@@ -56,6 +57,11 @@ __all__ = [
     "get_logger",
     "log_not_implemented",
     "JB_ENV",
+    # tracing
+    "TRACE",
+    "Traced",
+    "traced",
+    "configure",
     # messages
     "format_asset_names",
     # contracts

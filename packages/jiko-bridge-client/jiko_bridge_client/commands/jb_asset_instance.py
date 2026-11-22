@@ -1,7 +1,5 @@
 """Asset instancing workflow shared by every Jiko Bridge DCC plugin."""
 
-from typing import cast
-
 from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
 from ..contracts.jb_settings import JbSourceT
 from ..models import AssetModel
@@ -41,7 +39,7 @@ class JbAssetInstanceABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
             self.logger.warning("Asset container is missing: %s", asset.scene_key)
             return
 
-        containers, instances = self._collect_targets()
+        containers, _, _, instances = self.scene.collect_selection()
         if instances:
             for instance in instances:
                 self.scene.replace_instance(instance, container, asset)
@@ -58,23 +56,12 @@ class JbAssetInstanceABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         if asset is None:
             return "No active asset in Jiko Bridge."
 
-        containers, instances = self._collect_targets()
+        containers, _, _, instances = self.scene.collect_selection()
         if instances:
             return f"Replace {len(instances)} instance(s) with '{asset.asset_name}'?"
         if containers:
             return f"Instance '{asset.asset_name}' in {len(containers)} container(s)?"
         return f"Create instance of '{asset.asset_name}' at the project root?"
-
-    def _collect_targets(self) -> tuple[list[JbContainerT], list[JbObjectT]]:
-        """Split the selection into the containers to fill and the instances to replace."""
-        containers: list[JbContainerT] = []
-        instances: list[JbObjectT] = []
-        for item in self.scene.get_selection():
-            if self.scene.is_instance(item):
-                instances.append(cast(JbObjectT, item))
-            elif self.scene.is_container(item):
-                containers.append(cast(JbContainerT, item))
-        return containers, instances
 
     def _resolve_container(self, asset: AssetModel) -> JbContainerT | None:
         """Return the container of an asset, importing the asset when the scene lacks it."""

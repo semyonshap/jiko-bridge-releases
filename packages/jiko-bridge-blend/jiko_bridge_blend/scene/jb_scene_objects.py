@@ -1,5 +1,5 @@
 import re
-from typing import Generator, Optional
+from typing import Generator, Optional, TypeGuard
 
 import bpy
 
@@ -10,16 +10,19 @@ from .jb_scene_viewport import JbSceneViewport
 class JbSceneObjects(JbSceneViewport):
     """Object operations for Scene."""
 
-    def is_container(self, obj) -> bool:
+    def is_container(self, obj) -> TypeGuard[JbContainer]:
         """Whether the given collection carries the metadata of an asset container."""
         if not isinstance(obj, bpy.types.Collection):
             return False
         return self.asset_of(obj) is not None
 
-    def is_material(self, obj) -> bool:
+    def is_material(self, obj) -> TypeGuard[JbMaterial]:
         return isinstance(obj, bpy.types.Material)
 
-    def is_instance(self, obj) -> bool:
+    def is_object(self, obj) -> TypeGuard[JbObject]:
+        return isinstance(obj, bpy.types.Object)
+
+    def is_instance(self, obj) -> TypeGuard[JbObject]:
         return (
             isinstance(obj, bpy.types.Object)
             and obj.instance_type == "COLLECTION"

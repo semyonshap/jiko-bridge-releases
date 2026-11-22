@@ -15,11 +15,14 @@ class JbSceneInstance(JbSceneContainer):
         instance[c4d.INSTANCEOBJECT_RENDERINSTANCE_MODE] = 1
         for key, bc in container.GetUserDataContainer():
             self._set_user_data(instance, bc[c4d.DESC_NAME], container[key])
-        self.source.InsertObject(instance)
+
+        if parent is not None:
+            instance.InsertUnder(parent)
+        else:
+            self.source.InsertObject(instance)
+
         if source is not None:
             instance.SetMg(source.GetMg())
-        if parent is not None:
-            self.move_objects_to_container([instance], parent)
         instance.SetBit(c4d.BIT_ACTIVE)
         return instance
 

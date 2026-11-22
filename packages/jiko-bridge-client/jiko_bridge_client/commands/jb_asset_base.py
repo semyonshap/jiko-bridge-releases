@@ -15,9 +15,14 @@ from ..contracts.jb_scene import (
 from ..contracts.jb_settings import JbSettingsABC, JbSourceT
 from ..logger import get_logger
 from ..models import AssetModel
+from ..trace import Traced
 
 
-class JbAssetBase(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetBase(
+    ABC,
+    Traced,
+    Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT],
+):
     """Holds the collaborators every asset command of a DCC plugin needs."""
 
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]

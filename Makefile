@@ -28,10 +28,14 @@ format:
 	$(PYTHON) -m black plugins packages out
 	$(PYTHON) -m isort plugins packages out
 
-pkg: format pkg-lint pkg-typecheck ## Lint and typecheck every package in packages/
+all: format pkg-lint pkg-typecheck ## Lint and typecheck every package in packages/
 
 run-houdini: ## Run Houdini with the user preferences of this machine
 	houdini
+
+c4d-dev:
+	@set "JB_TRACE=1" && \
+	"$(C4D_PATH)" g_console=true
 
 c4d-test:
 	@cls

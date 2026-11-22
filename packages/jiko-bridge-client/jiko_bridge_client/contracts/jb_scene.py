@@ -11,13 +11,16 @@ from typing import (
     Generic,
     List,
     Optional,
+    Sequence,
     TypeAlias,
+    TypeGuard,
     TypeVar,
     cast,
 )
 
 from ..logger import get_logger, log_not_implemented
 from ..models import AssetFile, AssetModel
+from ..trace import Traced
 
 if TYPE_CHECKING:
     from .jb_settings import JbSettingsABC
@@ -37,7 +40,9 @@ JbMaterialT = TypeVar("JbMaterialT")
 JbExportResult: TypeAlias = Optional[tuple[str, float]]
 
 
-class JbSceneBaseABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbSceneBaseABC(
+    ABC, Traced, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Abstract base class for the source, logging and axes of a scene."""
 
     @abstractmethod
@@ -139,22 +144,47 @@ class JbSceneObjectsABC(
         return []
 
     @abstractmethod
-    def is_container(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> bool:
+    def is_container(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbContainerT]:
         """Whether the given data is one of the scene's asset containers."""
         log_not_implemented(self.logger)
         return False
 
     @abstractmethod
-    def is_material(self, obj: JbObjectT | JbMaterialT) -> bool:
+    def is_object(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbObjectT]:
+        """Whether the given data is an object of the scene, not a container or a material."""
+        log_not_implemented(self.logger)
+        return False
+
+    @abstractmethod
+    def is_material(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbMaterialT]:
         """Whether the given data is a material of the scene."""
         log_not_implemented(self.logger)
         return False
 
     @abstractmethod
-    def is_instance(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> bool:
+    def is_instance(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbObjectT]:
         """Whether the object instances another asset instead of holding its own data."""
         log_not_implemented(self.logger)
         return False
+
+    def collect_selection(
+        self,
+    ) -> tuple[list[JbContainerT], list[JbObjectT], list[JbMaterialT], list[JbObjectT]]:
+        """Split the current selection into containers, objects, materials and instances."""
+        containers: list[JbContainerT] = []
+        objects: list[JbObjectT] = []
+        materials: list[JbMaterialT] = []
+        instances: list[JbObjectT] = []
+        for item in self.get_selection():
+            if self.is_container(item):
+                containers.append(item)
+            elif self.is_material(item):
+                materials.append(item)
+            elif self.is_object(item):
+                objects.append(item)
+                if self.is_instance(item):
+                    instances.append(item)
+        return containers, objects, materials, instances
 
     @abstractmethod
     def remove_object(self, obj: JbObjectT) -> None:
@@ -477,7 +507,7 @@ class JbSceneFileABC(
     @abstractmethod
     def export_with_temp(
         self,
-        src: list[JbObjectT | JbContainerT],
+        src: Sequence[JbObjectT | JbContainerT],
         ext: str,
     ) -> JbExportResult:
         """Copy objects to isolated scene, replace instances, export."""

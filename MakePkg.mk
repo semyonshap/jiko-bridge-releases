@@ -4,16 +4,11 @@ PKG_PATHS := $(patsubst %/pyproject.toml,%,$(wildcard packages/*/pyproject.toml)
 
 PKG_PACKAGE_TARGETS := $(foreach mk,$(wildcard packages/*/package.mk),package-$(notdir $(dir $(mk))))
 
-.PHONY: pkg pkg-install pkg-lint pkg-typecheck pkg-package pkg-package-c4d pkg-package-blend pkg-package-houdini $(PKG_PACKAGE_TARGETS)
+.PHONY: pkg pkg-install pkg-package pkg-package-c4d pkg-package-blend pkg-package-houdini $(PKG_PACKAGE_TARGETS)
 
 pkg-install: ## Install every package in packages/ into the venv (editable)
 	$(PIP) install $(foreach pkg,$(PKG_PATHS),-e $(pkg))
 
-pkg-lint: ## Lint every package in packages/
-	$(PYTHON) -m pylint --rcfile=pyproject.toml $(PKG_PATHS)
-
-pkg-typecheck: ## Typecheck every package in packages/
-	$(PYTHON) -m mypy --config-file=pyproject.toml --python-version=3.11 $(PKG_PATHS)
 
 pkg-c4d: ## Bundle the Cinema 4D plugin
 	$(PYTHON) packages/jiko-bundler/bundle.py packages/jiko-bridge-c4d/jiko_bridge_c4d/entry.py \

@@ -54,3 +54,16 @@ class JbAssetSolo(JbAssetSoloBase):
     scene: JbScene
     scene_class = JbScene
     settings_class = JbSettings
+
+
+class JbCommands:
+    """Single entry point of the plugin: the commands the UI calls."""
+
+    def __init__(self, source, settings=None):
+        settings = JbSettings(source) if settings is None else settings
+        self.asset_import = JbAssetImporter(source, settings)
+        self.asset_export = JbAssetExporter(source, settings)
+        self.asset_instance = JbAssetInstance(source, settings)
+        self.asset_select = JbAssetSelect(source, settings)
+        self.asset_preview = JbAssetPreview(source, settings)
+        self.asset_solo = JbAssetSolo(source, settings)

@@ -28,12 +28,16 @@ class JbAssetBase(
     scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
     settings_class: type[JbSettingsABC[JbSourceT]]
 
-    def __init__(self, source: JbSourceT):
+    def __init__(
+        self,
+        source: JbSourceT,
+        settings: JbSettingsABC[JbSourceT],
+    ):
         self.source = source
         self.api = JbAPI()
 
         self.scene = self.scene_class(source)
-        self.settings = self.settings_class(source)
+        self.settings = settings
 
     @property
     def logger(self) -> Logger:

@@ -1,14 +1,7 @@
 """Popup menu of the Cinema 4D plugin, with one entry per command."""
 
 import c4d
-from jiko_bridge_c4d.jb_commands import (
-    JbAssetExporter,
-    JbAssetImporter,
-    JbAssetInstance,
-    JbAssetPreview,
-    JbAssetSelect,
-    JbAssetSolo,
-)
+from jiko_bridge_c4d.jb_commands import JbCommands
 from jiko_bridge_c4d.jb_types import JbSource
 from jiko_bridge_c4d.ui.jb_ui_settings import JbUiSettings
 
@@ -26,21 +19,16 @@ class JbUiCommands:
 
     def __init__(self, source: JbSource):
         self.doc = source
-        self.asset_import = JbAssetImporter(source)
-        self.asset_export = JbAssetExporter(source)
-        self.asset_instance = JbAssetInstance(source)
-        self.asset_select = JbAssetSelect(source)
-        self.asset_preview = JbAssetPreview(source)
-        self.asset_solo = JbAssetSolo(source)
+        self.commands = JbCommands(source)
         self._settings_dialog = JbUiSettings(source)
 
     def export_asset(self):
         """Export asset to Jiko Bridge."""
         self.doc.StartUndo()
         try:
-            msg = self.asset_export.export_message()
+            msg = self.commands.asset_export.export_message()
             if c4d.gui.QuestionDialog(msg):
-                self.asset_export.export_asset()
+                self.commands.asset_export.export_asset()
         finally:
             self.doc.EndUndo()
             c4d.EventAdd()
@@ -49,9 +37,9 @@ class JbUiCommands:
         """Import asset from Jiko Bridge."""
         self.doc.StartUndo()
         try:
-            msg = self.asset_import.import_message()
+            msg = self.commands.asset_import.import_message()
             if c4d.gui.QuestionDialog(msg):
-                self.asset_import.import_assets()
+                self.commands.asset_import.import_assets()
         finally:
             self.doc.EndUndo()
             c4d.EventAdd()
@@ -60,9 +48,9 @@ class JbUiCommands:
         """Instance the active asset from Jiko Bridge."""
         self.doc.StartUndo()
         try:
-            msg = self.asset_instance.instance_message()
+            msg = self.commands.asset_instance.instance_message()
             if c4d.gui.QuestionDialog(msg):
-                self.asset_instance.instance_asset()
+                self.commands.asset_instance.instance_asset()
         finally:
             self.doc.EndUndo()
             c4d.EventAdd()
@@ -71,21 +59,21 @@ class JbUiCommands:
         """Select the assets of the scene selection in Jiko Bridge."""
         self.doc.StartUndo()
         try:
-            self.asset_select.select_asset()
+            self.commands.asset_select.select_asset()
         finally:
             self.doc.EndUndo()
             c4d.EventAdd()
 
     def preview_asset(self):
         """Store the viewport capture as the preview of the selected asset."""
-        if c4d.gui.QuestionDialog(self.asset_preview.preview_message()):
-            self.asset_preview.preview_asset()
+        if c4d.gui.QuestionDialog(self.commands.asset_preview.preview_message()):
+            self.commands.asset_preview.preview_asset()
 
     def solo(self):
         """Solo mode with history"""
         self.doc.StartUndo()
         try:
-            self.asset_solo.solo()
+            self.commands.asset_solo.solo()
         finally:
             self.doc.EndUndo()
             c4d.EventAdd()

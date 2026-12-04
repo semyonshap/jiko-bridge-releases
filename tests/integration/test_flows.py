@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import os
 import sys
-import uuid
 import unittest
-
-from typing import Any, TYPE_CHECKING
+import uuid
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -13,12 +12,14 @@ sys.path.insert(0, root_dir)
 
 # pylint: disable=wrong-import-position disable=import-error
 
+from jiko_bridge_client import JbSettingsPlain
+
 from tests.integration.scene.base_scene import BaseScene
 from tests.integration.utils import (
     HOST,
+    file_exists,
     get_logger,
     make_injected_create_asset,
-    file_exists,
     runs_on,
 )
 
@@ -30,6 +31,7 @@ else:
     raise ImportError(f"Scene wrapper is missing for host '{HOST}'.")
 
 if TYPE_CHECKING:
+    from jiko_bridge_client import JbSettingsABC
     from jiko_bridge_client.models import AssetModel
 
 log = get_logger(__name__)
@@ -93,7 +95,7 @@ class BaseJikoBridgeTests(unittest.TestCase):
         except RuntimeError as exc:
             log.error("Failed to save tearDown: %s", exc)
 
-    def export_flow(self, asset_model: Any) -> Any:
+    def export_flow(self, asset_model: AssetModel, settings: JbSettingsABC | None = None) -> dict:
         """Export new asset."""
         api_module = self.scene.import_plugin()
         self.assertIsNotNone(api_module)
@@ -109,22 +111,22 @@ class BaseJikoBridgeTests(unittest.TestCase):
             autospec=True,
             side_effect=injected_create_asset,
         ):
-            self.scene.call_command("export_asset")
+            self.scene.call_command("export", settings)
 
         return asset_capture
 
-    def update_flow(self, container: Any) -> None:
+    def update_flow(self, container) -> None:
         """Update existing asset."""
         self.scene.select_objects([container])
 
         exporter_module = self.scene.import_plugin()
-        exporter = exporter_module.JbAssetExporter(self.scene.source)
+        exporter = exporter_module.JbAssetExporter(self.scene.source, JbSettingsPlain())
         export_message = exporter.export_message()
         self.assertIn("update", export_message.lower())
 
-        self.scene.call_command("export_asset")
+        self.scene.call_command("export")
 
-    def import_active_asset(self, asset_model: Any, count: int = 1):
+    def import_active_asset(self, asset_model: AssetModel, count: int = 1):
         """Import active asset"""
         self.scene.clear_selection()
 
@@ -132,7 +134,7 @@ class BaseJikoBridgeTests(unittest.TestCase):
 
         api_module = self.scene.import_plugin()
 
-        def injected_active_asset(*_args: Any, **_kwargs: Any) -> Any:
+        def injected_active_asset(*_args, **_kwargs) -> AssetModel:
             return api_module.JbAPI().get_asset(asset_model)
 
         with patch.object(
@@ -142,23 +144,23 @@ class BaseJikoBridgeTests(unittest.TestCase):
             side_effect=injected_active_asset,
         ) as patch_obj:
             for _ in range(count):
-                self.scene.call_command("import_asset")
+                self.scene.call_command("import")
 
         self.scene.update()
         return patch_obj
 
-    def reimport_flow(self, container: Any) -> None:
+    def reimport_flow(self, container) -> None:
         """Reimport asset."""
         self.scene.select_objects([container])
-        self.scene.call_command("import_asset")
+        self.scene.call_command("import")
 
-    def instancing(self, asset_model: Any, count: int = 5):
+    def instancing(self, asset_model: AssetModel, count: int = 5):
         """Instance the active asset with the dedicated instance command."""
         self.scene.clear_selection()
 
         api_module = self.scene.import_plugin()
 
-        def injected_active_asset(*_args: Any, **_kwargs: Any) -> Any:
+        def injected_active_asset(*_args, **_kwargs) -> AssetModel:
             return api_module.JbAPI().get_asset(asset_model)
 
         with patch.object(
@@ -168,7 +170,8 @@ class BaseJikoBridgeTests(unittest.TestCase):
             side_effect=injected_active_asset,
         ) as patch_obj:
             for _ in range(count):
-                self.scene.call_command("instance_asset")
+                self.scene.clear_selection()
+                self.scene.call_command("instance")
 
         self.scene.update()
         instances = self.scene.get_instance_objects()
@@ -185,7 +188,7 @@ class BaseJikoBridgeTests(unittest.TestCase):
     def check_import_message(self, value: str) -> str:
         """Get import message."""
         importer_module = self.scene.import_plugin()
-        importer = importer_module.JbAssetImporter(self.scene.source)
+        importer = importer_module.JbAssetImporter(self.scene.source, JbSettingsPlain())
         msg = importer.import_message()
 
         self.assertIn(value, msg.lower())
@@ -205,7 +208,7 @@ class BaseJikoBridgeTests(unittest.TestCase):
 
         self.check_import_message("material")
 
-        self.scene.call_command("import_asset")
+        self.scene.call_command("import")
 
     @runs_on("c4d", "blender", "houdini")
     def test_material_import_flow(self) -> None:
@@ -263,10 +266,8 @@ class BaseJikoBridgeTests(unittest.TestCase):
         self.assertEqual(patch_obj.call_count, 3)
 
         self.scene.select_objects(instances)
-        self.scene.set_export_format("abc")
 
-        self.export_flow(self.asset_3)
-
+        self.export_flow(self.asset_3, JbSettingsPlain(export_format="abc"))
         self.exist_files(self.asset_3)
 
         self.scene.reset_scene()

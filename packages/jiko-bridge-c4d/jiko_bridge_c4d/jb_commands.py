@@ -67,19 +67,11 @@ class JbAssetSolo(JbAssetSoloBase):
 class JbCommands:
     """Main command for headless execution."""
 
-    def __init__(self, source: JbSource):
-        self.asset_import = JbAssetImporter(source)
-        self.asset_export = JbAssetExporter(source)
-        self.asset_instance = JbAssetInstance(source)
-
-    def export_asset(self) -> None:
-        """Export asset to Jiko Bridge."""
-        return self.asset_export.export_asset()
-
-    def import_asset(self) -> None:
-        """Import asset from Jiko Bridge."""
-        return self.asset_import.import_assets()
-
-    def instance_asset(self) -> None:
-        """Instance the active asset from Jiko Bridge."""
-        return self.asset_instance.instance_asset()
+    def __init__(self, source: JbSource, settings: JbSettings | None = None):
+        settings = JbSettings(source) if settings is None else settings
+        self.asset_import = JbAssetImporter(source, settings)
+        self.asset_export = JbAssetExporter(source, settings)
+        self.asset_instance = JbAssetInstance(source, settings)
+        self.asset_select = JbAssetSelect(source, settings)
+        self.asset_preview = JbAssetPreview(source, settings)
+        self.asset_solo = JbAssetSolo(source, settings)

@@ -98,7 +98,7 @@ class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         self.api.update_asset(asset)
 
     def _create_new_asset(self, objects: list[JbObjectT]) -> None:
-        fmt = self.settings_class(self.source).get_export_format()
+        fmt = self.settings.get_export_format()
 
         exported = self.scene.export_with_temp(objects, fmt)
         if not exported:

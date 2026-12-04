@@ -1,16 +1,15 @@
-import os
-import sys
 import importlib.machinery
 import importlib.util
+import os
+import sys
 from typing import Optional
 
 import c4d
+
 from tests.integration.scene.base_scene import BaseScene
 
 PLUGIN_MODULE = "jiko_bridge_c4d"
-PLUGIN_BUNDLE = os.path.join(
-    os.environ.get("g_additionalModulePath", ""), f"{PLUGIN_MODULE}.pyp"
-)
+PLUGIN_BUNDLE = os.path.join(os.environ.get("g_additionalModulePath", ""), f"{PLUGIN_MODULE}.pyp")
 
 
 class Scene(BaseScene):
@@ -37,16 +36,24 @@ class Scene(BaseScene):
 
         return sys.modules[PLUGIN_MODULE]
 
-    def call_command(self, operator: str):
+    def call_command(self, operator: str, settings=None):
         try:
             ops = self.import_plugin()
         except ImportError as e:
             raise RuntimeError("jiko_bridge operator should be registered") from e
-        commands = getattr(ops, "JbCommands")(self.source)
-        if not hasattr(commands, operator):
+        commands = getattr(ops, "JbCommands")(self.source, settings)
+        handlers = {
+            "import": commands.asset_import.import_assets,
+            "export": commands.asset_export.export_asset,
+            "instance": commands.asset_instance.instance_asset,
+            "select": commands.asset_select.select_asset,
+            "preview": commands.asset_preview.preview_asset,
+            "solo": commands.asset_solo.solo,
+        }
+        handler = handlers.get(operator)
+        if handler is None:
             raise RuntimeError(f"Operator {operator} should be defined in JbCommands")
-        result = getattr(commands, operator)()
-        return result
+        return handler()
 
     def ensure_loaded(self) -> None:
         plugin = c4d.plugins.FindPlugin(self.JIKO_BRIDGE_ID, c4d.PLUGINTYPE_COMMAND)
@@ -184,13 +191,3 @@ class Scene(BaseScene):
         c4d.documents.SetActiveDocument(new_doc)
         self._source = new_doc
         c4d.EventAdd()
-
-    def set_export_format(self, fmt: str) -> None:
-        jb_settings = self.import_plugin()
-        combo_options_export_format = jb_settings.COMBO_OPTIONS_EXPORT_FORMAT
-        jb_settings_mod = jb_settings.JbSettings
-
-        if fmt not in combo_options_export_format:
-            raise ValueError(f"Unknown format '{fmt}'. Valid: {combo_options_export_format}")
-        index = combo_options_export_format.index(fmt)
-        jb_settings_mod(self.source).set_export_format(index)

@@ -59,7 +59,7 @@ class JbUiCommands:
 
     def solo(self, **_kwargs) -> None:
         """Isolate the assets of the selection, or release the ones already isolated."""
-        JbCommands(get_sublayer_node()).solo()
+        JbCommands(get_sublayer_node()).asset_solo.solo()
 
     def preview_asset(self, **_kwargs) -> None:
         """Store the viewport capture as the preview of the selected asset."""
@@ -70,7 +70,7 @@ class JbUiCommands:
 
     def select_asset(self, **_kwargs) -> None:
         """Select the assets of the scene selection in Jiko Bridge."""
-        JbCommands(get_sublayer_node()).select_asset()
+        JbCommands(get_sublayer_node()).asset_select.select_asset()
 
     def open_settings(self, **_kwargs) -> None:
         """Show the settings dialog of the plugin."""

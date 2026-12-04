@@ -35,7 +35,7 @@ from .contracts.jb_scene import (
     JbSceneViewportABC,
     JbSourceT,
 )
-from .contracts.jb_settings import JbSettingsABC
+from .contracts.jb_settings import JbSettingsABC, JbSettingsPlain
 from .logger import JB_ENV, get_logger, log_not_implemented
 from .messages import format_asset_names
 from .models import AssetFile, AssetModel, JbPlaceholderInfo, PropertyValue
@@ -76,6 +76,7 @@ __all__ = [
     "JbExportResult",
     "JbMaterialImporterABC",
     "JbSettingsABC",
+    "JbSettingsPlain",
     # commands
     "JbAssetImporterABC",
     "JbAssetExporterABC",

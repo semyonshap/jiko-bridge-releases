@@ -77,28 +77,8 @@ class JbCommands:
     def __init__(self, source: JbSource):
         self.source = source
         self.settings = JbSettings(source)
-        self.asset_import = JbAssetImporter(source)
-        self.asset_export = JbAssetExporter(source)
-        self.asset_preview = JbAssetPreview(source)
-        self.asset_select = JbAssetSelect(source)
-        self.asset_solo = JbAssetSolo(source)
-
-    def import_assets(self) -> None:
-        """Import the assets of the selection, or the active asset of the bridge."""
-        self.asset_import.import_assets()
-
-    def export_asset(self) -> None:
-        """Invoke the exporter placeholder."""
-        self.asset_export.export_asset()
-
-    def preview_asset(self) -> None:
-        """Store the viewport capture as the preview of the selected asset."""
-        self.asset_preview.preview_asset()
-
-    def select_asset(self) -> None:
-        """Select the assets of the scene selection in Jiko Bridge."""
-        self.asset_select.select_asset()
-
-    def solo(self) -> None:
-        """Isolate the assets of the selection."""
-        self.asset_solo.solo()
+        self.asset_import = JbAssetImporter(source, self.settings)
+        self.asset_export = JbAssetExporter(source, self.settings)
+        self.asset_preview = JbAssetPreview(source, self.settings)
+        self.asset_select = JbAssetSelect(source, self.settings)
+        self.asset_solo = JbAssetSolo(source, self.settings)

@@ -3,7 +3,7 @@
 from typing import List, Optional, cast
 
 from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
-from ..contracts.jb_settings import JbSourceT
+from ..contracts.jb_settings import JbSettingsABC, JbSourceT
 from ..messages import format_asset_names
 from ..models import AssetFile, AssetModel
 from .jb_asset_base import JbAssetBase
@@ -12,8 +12,12 @@ from .jb_asset_base import JbAssetBase
 class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
     """Base class for asset importers holding the shared import workflow."""
 
-    def __init__(self, source: JbSourceT):
-        super().__init__(source)
+    def __init__(
+        self,
+        source: JbSourceT,
+        settings: JbSettingsABC[JbSourceT],
+    ):
+        super().__init__(source, settings)
         self.materials = self.scene.materials
 
         self._resolved: dict[str, AssetModel | None] = {}

@@ -1,9 +1,9 @@
-import os
 import importlib
+import os
 from typing import Optional
 
-
 import bpy
+
 from tests.integration.scene.base_scene import BaseScene
 
 
@@ -24,13 +24,20 @@ class Scene(BaseScene):
         """Return the loaded plugin package of the dev addon."""
         return importlib.import_module(self.PLUGIN_MODULE)
 
-    def call_command(self, operator: str):
-        jiko_ops = getattr(bpy.ops, "jiko_bridge", None)
-        if jiko_ops is None:
-            raise RuntimeError("jiko_bridge operator should be registered in bpy.ops")
-        result = getattr(jiko_ops, operator)()
-        if result != {"FINISHED"}:
-            raise RuntimeError(f"Operator {operator} should finish successfully.")
+    def call_command(self, operator: str, settings=None):
+        commands = self.import_plugin().JbCommands(self.source, settings)
+        handlers = {
+            "import": commands.asset_import.import_assets,
+            "export": commands.asset_export.export_asset,
+            "instance": commands.asset_instance.instance_asset,
+            "select": commands.asset_select.select_asset,
+            "preview": commands.asset_preview.preview_asset,
+            "solo": commands.asset_solo.solo,
+        }
+        handler = handlers.get(operator)
+        if handler is None:
+            raise RuntimeError(f"Operator {operator} should be defined in JbCommands")
+        return handler()
 
     @property
     def _view_layer(self) -> bpy.types.ViewLayer:
@@ -167,12 +174,3 @@ class Scene(BaseScene):
 
     def get_children_container(self, container: bpy.types.Collection) -> list[bpy.types.Object]:
         return list(container.objects)
-
-    def set_export_format(self, fmt: str) -> None:
-        s = self.source.scene
-        if s is None:
-            raise RuntimeError("No active scene.")
-        jb_settings = getattr(s, "jb_settings", None)
-        if jb_settings is None:
-            raise RuntimeError("jb_settings are not registered on the scene.")
-        jb_settings.export_format = fmt

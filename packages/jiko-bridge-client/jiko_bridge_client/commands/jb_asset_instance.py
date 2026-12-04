@@ -1,7 +1,7 @@
 """Asset instancing workflow shared by every Jiko Bridge DCC plugin."""
 
 from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
-from ..contracts.jb_settings import JbSourceT
+from ..contracts.jb_settings import JbSettingsABC, JbSourceT
 from ..models import AssetModel
 from .jb_asset_base import JbAssetBase
 from .jb_asset_importer import JbAssetImporterABC
@@ -19,9 +19,13 @@ class JbAssetInstanceABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         JbAssetImporterABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
     ]
 
-    def __init__(self, source: JbSourceT):
-        super().__init__(source)
-        self.asset_import = self.importer_class(source)
+    def __init__(
+        self,
+        source: JbSourceT,
+        settings: JbSettingsABC[JbSourceT],
+    ):
+        super().__init__(source, settings)
+        self.asset_import = self.importer_class(source, self.settings)
 
     def instance_asset(self) -> None:
         """Instance the active asset at the root, inside containers or over instances."""

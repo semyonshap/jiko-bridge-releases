@@ -37,7 +37,7 @@ class JbAssetSoloABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, 
     def _solo_selection(self) -> list[str]:
         assets = (self.scene.read_asset(item) for item in self.scene.get_selection())
         keys = [asset.scene_key for asset in assets if asset is not None]
-        settings = self.settings_class(self.source)
+        settings = self.settings
         if keys:
             self._remember(settings, keys)
             return keys

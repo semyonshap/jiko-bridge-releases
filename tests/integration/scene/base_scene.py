@@ -22,7 +22,7 @@ class BaseScene(ABC):
         return plugin.AssetModel, plugin.AssetFile
 
     @abstractmethod
-    def call_command(self, operator: str) -> Any:
+    def call_command(self, operator: str, settings: Optional[Any] = None) -> Any:
         """Call a Jiko Bridge operator in the current scene context."""
         raise NotImplementedError
 
@@ -109,9 +109,4 @@ class BaseScene(ABC):
     @abstractmethod
     def get_children_container(self, container: Any) -> list[Any]:
         """Return a list of child objects for the given container."""
-        raise NotImplementedError
-
-    @abstractmethod
-    def set_export_format(self, fmt: str) -> None:
-        """Set the export format (e.g. 'fbx', 'abc') in the plugin settings."""
         raise NotImplementedError

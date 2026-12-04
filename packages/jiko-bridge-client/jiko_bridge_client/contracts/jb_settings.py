@@ -118,3 +118,73 @@ class JbSettingsABC(ABC, Generic[JbSourceT]):
         if not isinstance(keys, list):
             return []
         return [str(key) for key in keys if key]
+
+
+class JbSettingsPlain(JbSettingsABC[JbSourceT]):
+    """Settings that hold their values in memory, the plugin defaults unless given.
+
+    Pass it wherever a DCC settings object is expected to force values without a
+    scene, which is how a caller overrides a single setting:
+
+        JbSettingsPlain(export_format="abc", override=True)
+    """
+
+    def __init__(self, source: JbSourceT | None = None, **values) -> None:
+        self._source = source
+        self._values = {**self.get_defaults(), **values}
+
+    def _get(self, key: str):
+        """Value of one setting held by this object."""
+        return self._values[key]
+
+    def _set(self, key: str, value) -> None:
+        """Replace the value of one setting held by this object."""
+        self._values[key] = value
+
+    def get_cache_path(self) -> str:
+        """Return the root of the asset cache."""
+        return str(self._get("cache_path"))
+
+    def set_cache_path(self, path: str) -> None:
+        """Store the root of the asset cache."""
+        self._set("cache_path", path)
+
+    def get_export_format(self) -> str:
+        """Return the current export format."""
+        return str(self._get("export_format"))
+
+    def set_export_format(self, fmt: str) -> None:
+        """Store the current export format."""
+        self._set("export_format", fmt)
+
+    def get_import_with_materials(self) -> bool:
+        """Whether model import also imports the objects' materials."""
+        return bool(self._get("import_with_materials"))
+
+    def set_import_with_materials(self, enabled: bool) -> None:
+        """Store whether model import also imports materials."""
+        self._set("import_with_materials", enabled)
+
+    def get_convert_space(self) -> bool:
+        """Whether an imported file is converted to the scene units and up axis."""
+        return bool(self._get("convert_space"))
+
+    def set_convert_space(self, enabled: bool) -> None:
+        """Store whether an imported file is converted to the scene units and up axis."""
+        self._set("convert_space", enabled)
+
+    def get_override(self) -> bool:
+        """Whether an import rebuilds the assets it depends on instead of reusing them."""
+        return bool(self._get("override"))
+
+    def set_override(self, enabled: bool) -> None:
+        """Store whether an import rebuilds the assets it depends on."""
+        self._set("override", enabled)
+
+    def get_solo(self) -> list[list[str]]:
+        """Return the stored solo selections, newest first."""
+        return [list(keys) for keys in self._get("solo")]
+
+    def set_solo(self, entries: list[list[str]]) -> None:
+        """Replace the stored solo selections with the given entries, newest first."""
+        self._set("solo", [list(keys) for keys in entries])

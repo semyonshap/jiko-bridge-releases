@@ -1,13 +1,6 @@
 import bpy
 
-from .jb_commands import (
-    JbAssetExporter,
-    JbAssetImporter,
-    JbAssetInstance,
-    JbAssetPreview,
-    JbAssetSelect,
-    JbAssetSolo,
-)
+from .jb_commands import JbCommands
 from .jb_settings import JbSettings, register_settings, unregister_settings
 from .jb_shortcuts import register_shortcuts, unregister_shortcuts
 
@@ -81,14 +74,12 @@ class JB_OT_AssetImport(bpy.types.Operator):  # pylint: disable=invalid-name
 
     def invoke(self, context, event):
         """Show a confirmation dialog before importing."""
-        importer = JbAssetImporter(context)
-        msg = importer.import_message()
+        msg = JbCommands(context).asset_import.import_message()
         return context.window_manager.invoke_confirm(self, event, message=msg)
 
     def execute(self, context):
         """Import the active asset."""
-        importer = JbAssetImporter(context)
-        importer.import_assets()
+        JbCommands(context).asset_import.import_assets()
         return {"FINISHED"}
 
 
@@ -104,13 +95,12 @@ class JB_OT_AssetInstance(bpy.types.Operator):  # pylint: disable=invalid-name
 
     def invoke(self, context, event):
         """Show a confirmation dialog before instancing."""
-        instance = JbAssetInstance(context)
-        msg = instance.instance_message()
+        msg = JbCommands(context).asset_instance.instance_message()
         return context.window_manager.invoke_confirm(self, event, message=msg)
 
     def execute(self, context):
         """Instance the active asset."""
-        JbAssetInstance(context).instance_asset()
+        JbCommands(context).asset_instance.instance_asset()
         return {"FINISHED"}
 
 
@@ -124,7 +114,7 @@ class JB_OT_AssetSelect(bpy.types.Operator):  # pylint: disable=invalid-name
 
     def execute(self, context):
         """Select the assets in Jiko Bridge."""
-        JbAssetSelect(context).select_asset()
+        JbCommands(context).asset_select.select_asset()
         return {"FINISHED"}
 
 
@@ -138,14 +128,12 @@ class JB_OT_AssetExport(bpy.types.Operator):  # pylint: disable=invalid-name
 
     def invoke(self, context, event):
         """Show a confirmation dialog before exporting."""
-        exporter = JbAssetExporter(context)
-        msg = exporter.export_message()
+        msg = JbCommands(context).asset_export.export_message()
         return context.window_manager.invoke_confirm(self, event, message=msg)
 
     def execute(self, context):
         """Export the selected objects."""
-        exporter = JbAssetExporter(context)
-        exporter.export_asset()
+        JbCommands(context).asset_export.export_asset()
         return {"FINISHED"}
 
 
@@ -159,7 +147,7 @@ class JB_OT_Solo(bpy.types.Operator):  # pylint: disable=invalid-name
 
     def execute(self, context):
         """Solo the selected asset."""
-        JbAssetSolo(context).solo()
+        JbCommands(context).asset_solo.solo()
         return {"FINISHED"}
 
 
@@ -173,12 +161,12 @@ class JB_OT_AssetPreview(bpy.types.Operator):  # pylint: disable=invalid-name
 
     def invoke(self, context, event):
         """Show a confirmation dialog before capturing."""
-        preview = JbAssetPreview(context)
-        return context.window_manager.invoke_confirm(self, event, message=preview.preview_message())
+        msg = JbCommands(context).asset_preview.preview_message()
+        return context.window_manager.invoke_confirm(self, event, message=msg)
 
     def execute(self, context):
         """Capture the current view for the selected asset."""
-        JbAssetPreview(context).preview_asset()
+        JbCommands(context).asset_preview.preview_asset()
         return {"FINISHED"}
 
 

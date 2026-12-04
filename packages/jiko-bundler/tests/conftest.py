@@ -23,7 +23,7 @@ def bundle(tmp_path: Path) -> Bundle:
         for name, text in files.items():
             write(tmp_path / name, text)
         result = Bundler(
-            tmp_path / entry, tmp_path / "bundle.py", search_paths=[tmp_path], external=[]
+            tmp_path / entry, tmp_path / "bundle.py", search_paths=[tmp_path], ignore=[]
         ).run()
         compile(result.source, "<bundle>", "exec")
         return result.source

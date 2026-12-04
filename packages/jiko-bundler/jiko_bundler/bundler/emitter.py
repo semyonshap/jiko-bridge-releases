@@ -9,20 +9,22 @@ from ..ast import (
     FlattenTransform,
     HoistTransform,
     ModuleDocstringTransform,
+    RenameTransform,
     TypeCheckingTransform,
     make_module,
 )
 from ..constants import ENTRY
-from ..model import BundleError, Module
+from ..model import BundleError, Module, RenameMap
 from .source import Roots
 
 
 class Emitter:
     """Renders modules in dependency order into a single validated source."""
 
-    def __init__(self, modules: dict[str, Module], roots: Roots) -> None:
+    def __init__(self, modules: dict[str, Module], roots: Roots, renames: RenameMap) -> None:
         self.modules = modules
         self.roots = roots
+        self.renames = renames
 
     def render(self, ordered: list[Module], entry: Path) -> str:
         """Join the rewritten bodies and the hoisted imports into one source."""
@@ -45,7 +47,8 @@ class Emitter:
         """Apply the emission rewrites to one module and render its body."""
         tree = make_module(module.tree.body)
         tree = ModuleDocstringTransform().visit(tree)
-        tree = FlattenTransform(self.modules, module).visit(tree)
+        tree = RenameTransform(module, self.renames).visit(tree)
+        tree = FlattenTransform(self.modules, self.renames, module).visit(tree)
         tree = TypeCheckingTransform().visit(tree)
         tree = AnnotationsTransform().visit(tree)
         tree = DefinitionDocstringsTransform().visit(tree)

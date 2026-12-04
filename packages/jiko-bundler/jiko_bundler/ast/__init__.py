@@ -8,6 +8,7 @@ from .transform.imports import ImportsTransform
 from .transform.main_guards import InlineMainGuardsTransform
 from .transform.metadata import MetadataTransform
 from .transform.module_docstring import ModuleDocstringTransform
+from .transform.rename import RenameTransform
 from .transform.type_checking import TypeCheckingTransform
 from .utils import make_module
 from .visitor.binding import BindingVisitor
@@ -24,6 +25,7 @@ __all__ = [
     "InlineMainGuardsTransform",
     "MetadataTransform",
     "ModuleDocstringTransform",
+    "RenameTransform",
     "TypeCheckingTransform",
     "make_module",
 ]

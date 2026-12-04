@@ -17,20 +17,23 @@ class BindingVisitor(ast.NodeVisitor):
     def run(self) -> None:
         """Walk the module and reject bindings a flat bundle cannot carry."""
         self.visit(self.module.tree)
-        for name in self.namespace.aliases:
+        for name in self.namespace.module_aliases:
             if name in self.namespace.bindings:
                 self.module.fail(self.module.tree, f"Local module alias {name!r} is rebound.")
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        """Enter a function scope."""
+        """Bind the function name at module level, then enter its scope."""
+        self._name(node.name, ast.Store())
         self._scoped(node)
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        """Enter a coroutine scope."""
+        """Bind the coroutine name at module level, then enter its scope."""
+        self._name(node.name, ast.Store())
         self._scoped(node)
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        """Enter a class scope."""
+        """Bind the class name at module level, then enter its scope."""
+        self._name(node.name, ast.Store())
         self._scoped(node)
 
     def visit_Lambda(self, node: ast.Lambda) -> None:
@@ -63,10 +66,13 @@ class BindingVisitor(ast.NodeVisitor):
             return
         if isinstance(ctx, ast.Load):
             self.namespace.references.add(name)
-        else:
-            self.namespace.shadowed.add(name)
-        if name in self.namespace.aliases:
+            return
+        self.namespace.shadowed.add(name)
+        if name in self.namespace.module_aliases:
             self.module.fail(self.module.tree, f"Module alias {name!r} is shadowed.")
+        binding = self.namespace.binding(name)
+        if binding is not None and binding.is_definition:
+            self.module.fail(self.module.tree, f"Module-level definition {name!r} is shadowed.")
 
 
 def nested_imports(module: Module) -> set[str]:

@@ -25,11 +25,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Local import root; repeat for multiple packages (entry directory is included)",
     )
     parser.add_argument(
-        "--external",
+        "--ignore",
         action="append",
         default=[],
         metavar="MODULE",
-        help="Keep this module and its submodules external, even if found locally; repeatable",
+        help="Keep this module and its submodules out of the bundle; repeatable",
     )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
             args.entry,
             args.output,
             search_paths=args.python_path,
-            external=args.external,
+            ignore=args.ignore,
         ).run()
     except (BundleError, OSError) as error:
         print(f"jiko-bundle: {error}", file=sys.stderr)

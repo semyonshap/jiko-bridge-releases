@@ -24,24 +24,24 @@ class Bundler:
         output: str | Path,
         *,
         search_paths: Iterable[str | Path] = (),
-        external: Iterable[str] = (),
+        ignore: Iterable[str] = (),
     ) -> None:
         self.entry = Path(entry).resolve()
         self.output = Path(output).resolve()
         self.roots = tuple(
             dict.fromkeys([Path(path).resolve() for path in search_paths] + [self.entry.parent])
         )
-        self.external = tuple(external)
+        self.ignore = tuple(ignore)
         for root in self.roots:
             if not root.is_dir():
                 raise BundleError(f"Import root is not a directory: {root}")
 
     def run(self) -> BundleResult:
         """Load the entry, analyze and render the modules, then write the bundle."""
-        roots = Roots(self.roots, self.external)
+        roots = Roots(self.roots, self.ignore)
         modules = Loader(roots).load(ENTRY, self.entry)
-        ordered = Analyzer(modules).analyze()
-        rendered = Emitter(modules, roots).render(ordered, self.entry)
+        ordered, renames = Analyzer(modules).analyze()
+        rendered = Emitter(modules, roots, renames).render(ordered, self.entry)
         result = BundleResult(rendered, tuple(module.path for module in ordered))
         self._write(result)
         return result

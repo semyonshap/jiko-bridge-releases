@@ -4,7 +4,7 @@ import ast
 import re
 
 from ...constants import DYNAMIC_CALLS, DYNAMIC_EXTERNALS, DYNAMIC_METHODS, ENTRY, MODULE_IDENTITY
-from ...model import Binding, BindingKind, Module
+from ...model import Binding, Module
 from ..utils import is_main_guard
 
 SYS_BINDING = Binding.external("sys")
@@ -57,14 +57,14 @@ class ForbiddenVisitor(ast.NodeVisitor):
         if isinstance(function, ast.Name):
             if function.id in DYNAMIC_CALLS:
                 self.module.fail(node, "Dynamic execution or namespace inspection unsupported")
-            origin = self.module.namespace.bindings.get(function.id)
+            origin = self.module.namespace.binding(function.id)
             if (
                 origin is not None
-                and origin.kind is BindingKind.EXTERNAL
-                and origin.value in DYNAMIC_EXTERNALS
+                and origin.is_external
+                and origin.target.name in DYNAMIC_EXTERNALS
             ):
                 self.module.fail(node, "Aliased dynamic imports/namespace inspection unsupported")
-        if isinstance(function, ast.Attribute) and function.attr in DYNAMIC_CALLS | DYNAMIC_METHODS:
+        if isinstance(function, ast.Attribute) and function.attr in DYNAMIC_METHODS:
             self.module.fail(node, "Dynamic execution or namespace inspection unsupported")
         self.generic_visit(node)
 
@@ -73,7 +73,7 @@ class ForbiddenVisitor(ast.NodeVisitor):
         if (
             node.attr == "modules"
             and isinstance(node.value, ast.Name)
-            and self.module.namespace.bindings.get(node.value.id) == SYS_BINDING
+            and self.module.namespace.binding(node.value.id) == SYS_BINDING
         ):
             self.module.fail(node, "sys.modules is unavailable for flattened local modules.")
         self.generic_visit(node)
@@ -83,9 +83,9 @@ class ForbiddenVisitor(ast.NodeVisitor):
         if (
             isinstance(node.value, str)
             and node.value not in self._docstrings
-            and self.module.namespace.aliases
+            and self.module.namespace.module_aliases
         ):
-            for alias in self.module.namespace.aliases:
+            for alias in self.module.namespace.module_aliases:
                 if re.search(rf"\b{re.escape(alias)}\.\w", node.value):
                     self.module.fail(
                         node, "String references to local module aliases are unsupported."

@@ -4,7 +4,7 @@ import ast
 import importlib.util
 
 from ...constants import PACKAGE_INIT, TYPE_CHECKING
-from ...model import Binding, Module
+from ...model import Binding, Module, Symbol
 from ..utils import bound_by_import, is_guard
 
 
@@ -21,7 +21,7 @@ class ImportsTransform(ast.NodeTransformer):
     def resolve(self) -> None:
         """Rewrite the module tree in place, top-level imports first."""
         self.visit(self.module.tree)
-        self.module.typing_names = self.typing_names
+        self.module.namespace.type_only = self.typing_names
 
     def visit_If(self, node: ast.If) -> ast.If:
         """Treat imports inside a TYPE_CHECKING block as typing-only."""
@@ -127,11 +127,13 @@ class ImportsTransform(ast.NodeTransformer):
         if self._bind_symbol(base, alias, node):
             return []
         if alias.asname and alias.asname != alias.name:
+            value = ast.Name(id=alias.name, ctx=ast.Load())
+            self.module.namespace.alias_origins[id(value)] = Symbol(base, alias.name)
             return [
                 ast.copy_location(
                     ast.Assign(
                         targets=[ast.Name(id=alias.asname, ctx=ast.Store())],
-                        value=ast.Name(id=alias.name, ctx=ast.Load()),
+                        value=value,
                     ),
                     node,
                 )
@@ -140,7 +142,7 @@ class ImportsTransform(ast.NodeTransformer):
 
     def dependency(self, name: str, node: ast.AST) -> bool:
         """Include a local dependency; returns whether it was bundled."""
-        if self.roots.is_external(name):
+        if self.roots.is_ignored(name):
             return False
         path = self.roots.locate(name)
         if path is None:
@@ -192,7 +194,7 @@ class ImportsTransform(ast.NodeTransformer):
 
     def _register_alias(self, bound: str, target: str, node: ast.AST) -> None:
         """Remember a local module alias, rejecting conflicting redefinitions."""
-        aliases = self.module.namespace.aliases
+        aliases = self.module.namespace.module_aliases
         if bound in aliases and aliases[bound] != target:
             self.module.fail(node, f"Conflicting local module alias {bound!r}.")
         aliases[bound] = target

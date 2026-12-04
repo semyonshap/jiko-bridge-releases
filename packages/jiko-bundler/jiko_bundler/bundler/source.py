@@ -13,19 +13,19 @@ from ..model import BundleError, Module
 
 
 class Roots:
-    """Configured import roots and the names kept external to the bundle."""
+    """Configured import roots and the module names excluded from the bundle."""
 
-    def __init__(self, roots, external) -> None:
-        self.roots = tuple(roots)
-        self.external = tuple(external)
+    def __init__(self, roots, ignore) -> None:
+        self.roots = tuple(Path(root).resolve() for root in roots)
+        self.ignore = tuple(ignore)
 
-    def is_external(self, name: str) -> bool:
+    def is_ignored(self, name: str) -> bool:
         """Whether a module name is excluded from bundling, together with its submodules."""
-        return any(name == item or name.startswith(item + ".") for item in self.external)
+        return any(name == item or name.startswith(item + ".") for item in self.ignore)
 
     def locate(self, name: str) -> Path | None:
-        """Resolve a source module inside the roots; external names resolve to None."""
-        if self.is_external(name):
+        """Resolve a source module inside the roots; ignored names resolve to None."""
+        if self.is_ignored(name):
             return None
         found = set(self._candidates(name))
         if len(found) > 1:

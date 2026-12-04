@@ -1,30 +1,30 @@
-"""Locating, parsing and registering every module reachable from an entry file."""
+"""Locating modules on disk and loading them into memory."""
+
+from __future__ import annotations
 
 import ast
 import tokenize
+from collections import deque
 from pathlib import Path
 
-from ..ast import InlineMainGuardsTransform, MetadataTransform
+from ..ast import ImportsTransform, InlineMainGuardsTransform, MetadataTransform
 from ..constants import ENTRY, PACKAGE_INIT
 from ..model import BundleError, Module
-from ..utils import docstring, is_import
 
 
-class Source:
-    """Locates, parses and registers every module reachable from one entry file."""
+class Roots:
+    """Configured import roots and the names kept external to the bundle."""
 
     def __init__(self, roots, external) -> None:
         self.roots = tuple(roots)
         self.external = tuple(external)
-        self.modules: dict[str, Module] = {}
-        self.paths: dict[Path, str] = {}
 
     def is_external(self, name: str) -> bool:
         """Whether a module name is excluded from bundling, together with its submodules."""
         return any(name == item or name.startswith(item + ".") for item in self.external)
 
     def locate(self, name: str) -> Path | None:
-        """Resolve a source module inside the configured roots; external names resolve to None."""
+        """Resolve a source module inside the roots; external names resolve to None."""
         if self.is_external(name):
             return None
         found = set(self._candidates(name))
@@ -55,8 +55,26 @@ class Source:
             return ".".join(parts)
         return ""
 
-    def load(self, name: str, path: Path) -> Module:
-        """Parse a source once and register it before its imports are analyzed."""
+
+class Loader:
+    """Parses sources reachable from an entry file and resolves their imports."""
+
+    def __init__(self, roots: Roots) -> None:
+        self.roots = roots
+        self.modules: dict[str, Module] = {}
+        self.paths: dict[Path, str] = {}
+        self._pending: deque[str] = deque()
+
+    def load(self, name: str, path: Path) -> dict[str, Module]:
+        """Load the entry and every module its imports reach."""
+        self.register(name, path)
+        while self._pending:
+            module = self.modules[self._pending.popleft()]
+            ImportsTransform(self, module).resolve()
+        return self.modules
+
+    def register(self, name: str, path: Path) -> Module:
+        """Parse a source once and queue it before its imports are analyzed."""
         if name in self.modules:
             return self.modules[name]
         if path in self.paths:
@@ -68,6 +86,7 @@ class Source:
         module = self._parse(name, path)
         self.modules[name] = module
         self.paths[path] = name
+        self._pending.append(name)
         return module
 
     @staticmethod
@@ -88,24 +107,14 @@ class Source:
         return Module(name, path, tree)
 
     def load_with_parents(self, name: str, path: Path, importer: Module, node: ast.AST) -> Module:
-        """Load a module and validate its declarative package initializers."""
-        dependency = self.load(name, path)
+        """Load a module together with its package initializers."""
+        dependency = self.register(name, path)
         # Python executes package initializers even for 'from pkg.child import X'.
-        # Declarative initializers can be included without partial-module execution.
         parts = name.split(".")
         for index in range(1, len(parts)):
             parent = ".".join(parts[:index])
-            parent_path = self.locate(parent)
+            parent_path = self.roots.locate(parent)
             if parent_path is None:
                 importer.fail(node, f"Namespace packages are unsupported: {parent}")
-            parent_module = self.load(parent, parent_path)
-            if parent_module.name == ENTRY or parent_module.path.name != PACKAGE_INIT:
-                continue
-            for statement in parent_module.tree.body:
-                if not (docstring(statement) or is_import(statement)):
-                    parent_module.fail(
-                        statement,
-                        "Implicit package initializers must contain only imports and docstrings. "
-                        "Move initialization into an explicit function.",
-                    )
+            self.register(parent, parent_path)
         return dependency

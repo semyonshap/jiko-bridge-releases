@@ -6,8 +6,6 @@ from enum import Enum
 from pathlib import Path
 from typing import NoReturn
 
-from .utils import is_future_import
-
 
 class BundleError(ValueError):
     """An input cannot be safely represented as a flat source bundle."""
@@ -78,11 +76,6 @@ class Module:
     dependencies: set[str] = field(default_factory=set)
     namespace: Namespace = field(default_factory=Namespace)
     typing_names: set[str] = field(default_factory=set)
-
-    @property
-    def future_annotations(self) -> bool:
-        """Whether the module postpones annotations with a __future__ import."""
-        return any(is_future_import(item) for item in self.tree.body)
 
     def fail(self, node: ast.AST, message: str) -> NoReturn:
         """Raise a diagnostic at the originating source location."""

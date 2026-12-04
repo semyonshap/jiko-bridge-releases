@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from jiko_bundler.bundler import Builder
+from jiko_bundler.bundler import Bundler
 
 from .helpers import Bundle, write
 
@@ -22,7 +22,9 @@ def bundle(tmp_path: Path) -> Bundle:
     def build(files: dict[str, str], entry: str = "main.py") -> str:
         for name, text in files.items():
             write(tmp_path / name, text)
-        result = Builder(tmp_path / entry, [tmp_path], [], False).build()
+        result = Bundler(
+            tmp_path / entry, tmp_path / "bundle.py", search_paths=[tmp_path], external=[]
+        ).run()
         compile(result.source, "<bundle>", "exec")
         return result.source
 

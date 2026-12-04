@@ -27,7 +27,6 @@ dev = [
 ]
 
 [tool.mypy]
-ignore_missing_imports = true
 show_error_codes = true
 pretty = true
 follow_imports = "normal"
@@ -41,15 +40,24 @@ mypy_path = [
     "packages/jiko-bridge-houdini",
     "packages/jiko-bridge-usd",
     "packages/jiko-bundler",
+    ".venv/Lib/site-packages/pxr-stubs",
 ]
 
 [[tool.mypy.overrides]]
+# Cinema 4D host modules
 module = ["c4d", "c4d.*", "maxon", "maxon.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
+# Blender host modules
 module = ["bpy", "bpy.*", "bmesh", "bmesh.*", "mathutils", "mathutils.*", "addon_utils"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# Houdini host modules
+module = ["hou", "hou.*", "hdefereval", "hutil", "hutil.*", "loputils", "radialmenu"]
 ignore_missing_imports = true
 follow_imports = "skip"
 
@@ -86,6 +94,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["SLF001"]
+"packages/*/tests/**" = ["SLF001"]
 
 [tool.ruff.lint.isort]
 known-first-party = [

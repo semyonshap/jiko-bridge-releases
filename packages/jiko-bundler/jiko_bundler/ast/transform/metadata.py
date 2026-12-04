@@ -8,11 +8,16 @@ from ...constants import METADATA_NAMES
 class MetadataTransform(ast.NodeTransformer):
     """Drop literal, unread __all__ / __version__ assignments."""
 
-    def __init__(self, reads: set[str] | None = None) -> None:
-        self.reads = reads or set()
+    def __init__(self) -> None:
+        self.reads: set[str] = set()
 
     def visit_Module(self, node: ast.Module) -> ast.Module:
-        """Remove metadata assignments that nothing reads."""
+        """Collect loaded names first, then drop metadata assignments nothing reads."""
+        self.reads = {
+            item.id
+            for item in ast.walk(node)
+            if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
+        }
         node.body = [
             statement for statement in node.body if not self._is_unread_metadata(statement)
         ]

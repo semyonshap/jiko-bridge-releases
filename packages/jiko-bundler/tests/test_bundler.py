@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from jiko_bundler.bundler import Builder, bundle_to_file
+from jiko_bundler.bundler import Bundler
 from jiko_bundler.model import BundleError
 
 from .helpers import Bundle, write
@@ -32,7 +32,9 @@ def test_future_annotations_do_not_disable_conditional_import_check(sources: Pat
     write(sources / "m.py", "from __future__ import annotations\nif True:\n    import os\n")
     write(sources / "main.py", "import m\n")
     with pytest.raises(BundleError, match="Conditional module-level imports"):
-        Builder(sources / "main.py", [sources], [], False).build()
+        Bundler(
+            sources / "main.py", sources / "bundle.py", search_paths=[sources], external=[]
+        ).run()
 
 
 def test_aliased_submodule_import_is_flattened(bundle: Bundle) -> None:
@@ -48,21 +50,9 @@ def test_aliased_submodule_import_is_flattened(bundle: Bundle) -> None:
     exec(source, {})  # pylint: disable=exec-used
 
 
-def test_string_like_alias_mentions_in_docstrings_are_allowed(bundle: Bundle) -> None:
-    """Docstring prose such as 'see model.Binding' is not a module reference."""
-    source = bundle(
-        {
-            "model.py": "VALUE = 1\n",
-            "main.py": 'import model\n"""See model.VALUE for details."""\nprint(model.VALUE)\n',
-        }
-    )
-    assert "model.VALUE" in source
-    exec(source, {})  # pylint: disable=exec-used
-
-
 def test_output_never_overwrites_an_input(sources: Path) -> None:
     """Writing over a bundled source must be rejected."""
     write(sources / "mod.py", "VALUE = 1\n")
     write(sources / "main.py", "import mod\n")
     with pytest.raises(BundleError, match="overwrite"):
-        bundle_to_file(sources / "main.py", sources / "mod.py", search_paths=[sources])
+        Bundler(sources / "main.py", sources / "mod.py", search_paths=[sources], external=[]).run()

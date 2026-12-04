@@ -3,7 +3,6 @@
 import ast
 
 from ...constants import ENTRY
-from ...utils.identity import identity
 
 
 class FlattenTransform(ast.NodeTransformer):
@@ -31,7 +30,8 @@ class FlattenTransform(ast.NodeTransformer):
         if not isinstance(node.ctx, ast.Load):
             self.module.fail(node, "Assignment through a local module alias is unsupported.")
         symbol = parts.pop(0)
-        identity(self.modules, target, symbol)
+        if symbol not in self.modules[target].namespace.bindings:
+            self.module.fail(node, f"Imported symbol {symbol!r} is not statically defined.")
         if symbol in namespace.shadowed:
             self.module.fail(node, f"Flattened symbol {symbol!r} would capture a local binding.")
         replacement: ast.expr = ast.copy_location(ast.Name(id=symbol, ctx=ast.Load()), node)

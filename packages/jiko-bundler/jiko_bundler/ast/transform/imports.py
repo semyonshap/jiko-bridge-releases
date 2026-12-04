@@ -5,14 +5,15 @@ import importlib.util
 
 from ...constants import PACKAGE_INIT, TYPE_CHECKING
 from ...model import Binding, Module
-from ...utils import bound_by_import, is_future_import, is_guard
+from ..utils import bound_by_import, is_guard
 
 
 class ImportsTransform(ast.NodeTransformer):
     """Resolves a module's imports against the source roots it was loaded from."""
 
-    def __init__(self, source, module: Module) -> None:
-        self.source = source
+    def __init__(self, loader, module: Module) -> None:
+        self.loader = loader
+        self.roots = loader.roots
         self.module = module
         self._scope = 0
         self._guarded = 0
@@ -56,7 +57,7 @@ class ImportsTransform(ast.NodeTransformer):
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> list[ast.stmt]:
         """Dispatch a 'from' import to the future, typing, nested or local rule."""
-        if is_future_import(node):
+        if node.module == "__future__":
             self._future(node)
             return []
         if not self._guarded:
@@ -97,7 +98,7 @@ class ImportsTransform(ast.NodeTransformer):
                 node, "Wildcard imports are unsupported; list imported symbols explicitly."
             )
         base = self._base_name(node)
-        if all(self.source.locate(f"{base}.{alias.name}") is not None for alias in node.names):
+        if all(self.roots.locate(f"{base}.{alias.name}") is not None for alias in node.names):
             for alias in node.names:
                 self._bind_local(f"{base}.{alias.name}", node, alias.asname or alias.name)
             return []
@@ -117,7 +118,7 @@ class ImportsTransform(ast.NodeTransformer):
 
     def _nested_import(self, node: ast.ImportFrom) -> list[ast.stmt]:
         """Reject local imports that a flat bundle cannot reproduce in a nested block."""
-        if self.source.locate(self._base_name(node)) is not None:
+        if self.roots.locate(self._base_name(node)) is not None:
             self.module.fail(node, "Local imports must be unconditional and at module level.")
         return [node]
 
@@ -139,16 +140,16 @@ class ImportsTransform(ast.NodeTransformer):
 
     def dependency(self, name: str, node: ast.AST) -> bool:
         """Include a local dependency; returns whether it was bundled."""
-        if self.source.is_external(name):
+        if self.roots.is_external(name):
             return False
-        path = self.source.locate(name)
+        path = self.roots.locate(name)
         if path is None:
-            if "." in name and self.source.locate(name.split(".", maxsplit=1)[0]) is not None:
+            if "." in name and self.roots.locate(name.split(".", maxsplit=1)[0]) is not None:
                 self.module.fail(node, f"Local module not found: {name}")
             return False
         if name != self.module.name:
             self.module.dependencies.add(name)
-        self.source.load_with_parents(name, path, self.module, node)
+        self.loader.load_with_parents(name, path, self.module, node)
         return True
 
     def _base_name(self, node: ast.ImportFrom) -> str:
@@ -156,7 +157,7 @@ class ImportsTransform(ast.NodeTransformer):
         if not node.level:
             return node.module or ""
         package = (
-            self.source.package_of(self.module.path)
+            self.roots.package_of(self.module.path)
             if self.module.path.name == PACKAGE_INIT
             else self.module.name.rpartition(".")[0]
         )
@@ -182,7 +183,7 @@ class ImportsTransform(ast.NodeTransformer):
         """Keep an external 'import' alias; a local module becomes a bundle alias instead."""
         bound = alias.asname or alias.name.split(".")[0]
         target = alias.name if alias.asname else bound
-        if self.source.locate(alias.name) is not None:
+        if self.roots.locate(alias.name) is not None:
             self.dependency(alias.name, node)
             self._register_alias(bound, target, node)
             return False
@@ -204,7 +205,7 @@ class ImportsTransform(ast.NodeTransformer):
     def _bind_symbol(self, base: str, alias: ast.alias, node: ast.AST) -> bool:
         """Bind an imported symbol; True when it is a local submodule."""
         target = f"{base}.{alias.name}"
-        if self.source.locate(target) is not None:
+        if self.roots.locate(target) is not None:
             self._bind_local(target, node, alias.asname or alias.name)
             return True
         self.bind(alias.asname or alias.name, Binding.local(base, alias.name), node)
@@ -218,15 +219,6 @@ class ImportsTransform(ast.NodeTransformer):
     def _typing_import(self, node: ast.ImportFrom) -> None:
         """Bundle a local import under TYPE_CHECKING without ordering or rewriting it."""
         name = self._base_name(node)
-        path = self.source.locate(name)
+        path = self.roots.locate(name)
         if path is not None:
-            self.source.load_with_parents(name, path, self.module, node)
-
-
-def resolve_all(source) -> None:
-    """Resolve every module, including the ones discovered while resolving."""
-    resolved: set[str] = set()
-    while pending := [name for name in source.modules if name not in resolved]:
-        for name in pending:
-            ImportsTransform(source, source.modules[name]).resolve()
-            resolved.add(name)
+            self.loader.load_with_parents(name, path, self.module, node)

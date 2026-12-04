@@ -3,7 +3,7 @@
 import ast
 
 from ...model import Binding, Module
-from ...utils import bound_by_import, is_import
+from ..utils import bound_by_import, is_import
 
 
 class BindingVisitor(ast.NodeVisitor):

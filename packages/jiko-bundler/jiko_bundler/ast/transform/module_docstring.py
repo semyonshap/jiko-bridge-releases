@@ -3,7 +3,7 @@
 import ast
 from typing import cast
 
-from ...utils import docstring
+from ..utils import docstring
 
 
 class ModuleDocstringTransform(ast.NodeTransformer):

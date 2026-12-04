@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .bundler import bundle_to_file
+from .bundler import Bundler
 from .model import BundleError
 
 
@@ -31,17 +31,15 @@ def main(argv: list[str] | None = None) -> int:
         metavar="MODULE",
         help="Keep this module and its submodules external, even if found locally; repeatable",
     )
-    parser.add_argument("--strip-docstrings", action="store_true")
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
     try:
-        result = bundle_to_file(
+        result = Bundler(
             args.entry,
             args.output,
             search_paths=args.python_path,
             external=args.external,
-            strip_docstrings=args.strip_docstrings,
-        )
+        ).run()
     except (BundleError, OSError) as error:
         print(f"jiko-bundle: {error}", file=sys.stderr)
         return 1

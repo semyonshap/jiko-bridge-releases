@@ -13,6 +13,9 @@ dependencies = []
 [tool.hatch.build.targets.wheel]
 packages = ["jiko_bundler"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.pylint."MESSAGES CONTROL"]
 disable = ["invalid-name"]
 

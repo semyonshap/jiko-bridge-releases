@@ -32,7 +32,7 @@ typecheck: ## Typecheck packages/ and tests/ (extra paths via ARGS)
 	uv run mypy --config-file=pyproject.toml --python-version=3.11 $(PKG_PATHS) tests
 
 unit-test: ## Run unit tests (integration tests need a host app)
-	uv run pytest tests --ignore=tests/integration
+	uv run pytest $(PKG_PATHS)
 
 all: format lint typecheck ## Lint and typecheck packages/ and tests/
 

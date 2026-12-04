@@ -5,7 +5,7 @@ import re
 
 from ...constants import DYNAMIC_CALLS, DYNAMIC_EXTERNALS, DYNAMIC_METHODS, ENTRY, MODULE_IDENTITY
 from ...model import Binding, BindingKind, Module
-from ...utils import docstring_ids, main_guard
+from ..utils import is_main_guard
 
 SYS_BINDING = Binding.external("sys")
 
@@ -15,22 +15,28 @@ class ForbiddenVisitor(ast.NodeVisitor):
 
     def __init__(self, module: Module) -> None:
         self.module = module
-        self._docstrings: set[int] = set()
+        self._docstrings: set[str] = set()
         self._guarded = False
 
     def visit_Module(self, node: ast.Module) -> None:
-        """Collect docstring ids for the current tree, then visit its body."""
-        self._docstrings = docstring_ids(node)
+        """Collect the docstrings of the tree, then visit its body."""
+        self._collect_docstrings(node)
         self.generic_visit(node)
+
+    def _collect_docstrings(self, node: ast.Module) -> None:
+        """Record every docstring an owner node carries, without walking constants."""
+        owners = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        for owner in ast.walk(node):
+            if isinstance(owner, owners) and (text := ast.get_docstring(owner, clean=False)):
+                self._docstrings.add(text)
 
     def visit_If(self, node: ast.If) -> None:
         """Track whether the current statement lives inside a __main__ guard."""
-        if main_guard(node):
+        if is_main_guard(node):
             self._guarded = True
-            self.visit(node.test)
-            self._guarded = False
             for statement in node.body + node.orelse:
                 self.visit(statement)
+            self._guarded = False
             return
         self.generic_visit(node)
 
@@ -74,7 +80,11 @@ class ForbiddenVisitor(ast.NodeVisitor):
 
     def visit_Constant(self, node: ast.Constant) -> None:
         """Reject strings that reference a local module by its dotted name."""
-        if isinstance(node.value, str) and id(node) not in self._docstrings:
+        if (
+            isinstance(node.value, str)
+            and node.value not in self._docstrings
+            and self.module.namespace.aliases
+        ):
             for alias in self.module.namespace.aliases:
                 if re.search(rf"\b{re.escape(alias)}\.\w", node.value):
                     self.module.fail(

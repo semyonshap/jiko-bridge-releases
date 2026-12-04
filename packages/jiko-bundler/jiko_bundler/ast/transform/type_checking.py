@@ -3,7 +3,7 @@
 import ast
 
 from ...constants import TYPE_CHECKING
-from ...utils import is_guard
+from ..utils import is_guard
 
 
 class TypeCheckingTransform(ast.NodeTransformer):

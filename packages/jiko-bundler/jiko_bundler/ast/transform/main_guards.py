@@ -2,7 +2,7 @@
 
 import ast
 
-from ...utils import main_guard
+from ..utils import is_main_guard
 
 
 class InlineMainGuardsTransform(ast.NodeTransformer):
@@ -12,7 +12,7 @@ class InlineMainGuardsTransform(ast.NodeTransformer):
         """Replace each top-level main guard with its else-branch."""
         body: list[ast.stmt] = []
         for statement in node.body:
-            body.extend(statement.orelse if main_guard(statement) else [statement])
+            body.extend(statement.orelse if is_main_guard(statement) else [statement])
         node.body = body
         result = self.generic_visit(node)
         assert isinstance(result, ast.Module)

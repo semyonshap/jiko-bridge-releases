@@ -3,7 +3,7 @@
 import ast
 from typing import cast
 
-from ...utils import stringify
+from ..utils import stringify
 
 
 class AnnotationsTransform(ast.NodeTransformer):

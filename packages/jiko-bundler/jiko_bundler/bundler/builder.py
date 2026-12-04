@@ -8,9 +8,11 @@ import os
 from pathlib import Path
 from typing import Iterable
 
-from .constants import ENTRY
-from .impl import Output, Source, resolve_all
-from .model import BundleError, BundleResult
+from ..ast import resolve_all
+from ..constants import ENTRY
+from ..model import BundleError, BundleResult
+from .output import Output
+from .source import Source
 
 
 class Builder:

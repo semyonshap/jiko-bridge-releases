@@ -3,86 +3,101 @@
 import ast
 import importlib.util
 
-from ..constants import PACKAGE_INIT
-from ..model import Binding, Module
-from ..utils import is_future_import, is_import, is_type_checking
+from ...constants import PACKAGE_INIT, TYPE_CHECKING
+from ...model import Binding, Module
+from ...utils import bound_by_import, is_future_import, is_guard
 
 
-class ImportResolver:
+class ImportsTransform(ast.NodeTransformer):
     """Resolves a module's imports against the source roots it was loaded from."""
 
     def __init__(self, source, module: Module) -> None:
         self.source = source
         self.module = module
+        self._scope = 0
+        self._guarded = 0
 
     def resolve(self) -> None:
         """Rewrite the module tree in place, top-level imports first."""
-        top_level = {id(item) for item in self.module.tree.body}
-        self.module.tree.body = self._body(self.module.tree.body, top_level)
+        self.visit(self.module.tree)
+        self.module.typing_names = self.typing_names
 
-    def _body(self, body: list[ast.stmt], top_level: set[int]) -> list[ast.stmt]:
-        """Resolve imports in one statement list, then descend into nested blocks."""
-        result: list[ast.stmt] = []
-        for statement in body:
-            if is_import(statement):
-                result.extend(self._import(statement, id(statement) in top_level))
-                continue
-            self._descend(statement, top_level)
-            result.append(statement)
-        return result
+    def visit_If(self, node: ast.If) -> ast.If:
+        """Treat imports inside a TYPE_CHECKING block as typing-only."""
+        guarded = is_guard(node, TYPE_CHECKING)
+        self._guarded += guarded
+        try:
+            self.generic_visit(node)
+        finally:
+            self._guarded -= guarded
+        return node
 
-    def _descend(self, node: ast.AST, top_level: set[int]) -> None:
-        """Resolve imports inside any nested block of a non-import statement."""
-        for field, value in ast.iter_fields(node):
-            if isinstance(value, list) and value and isinstance(value[0], ast.stmt):
-                setattr(node, field, self._body(value, top_level))
-            elif field in ("handlers", "cases"):
-                for item in value:
-                    item.body = self._body(item.body, top_level)
-            elif isinstance(value, ast.AST):
-                self._descend(value, top_level)
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef:
+        """Enter a nested function scope."""
+        return self._scoped(node)
 
-    def _import(self, node: ast.Import | ast.ImportFrom, top_level: bool) -> list[ast.stmt]:
-        """Dispatch one import statement to the right rule."""
-        if is_type_checking(node):
-            if isinstance(node, ast.ImportFrom):
-                self._type_checking_import(node)
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AsyncFunctionDef:
+        """Enter a nested coroutine scope."""
+        return self._scoped(node)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> ast.ClassDef:
+        """Enter a nested class scope."""
+        return self._scoped(node)
+
+    def visit_Lambda(self, node: ast.Lambda) -> ast.Lambda:
+        """Enter a lambda scope."""
+        return self._scoped(node)
+
+    def visit_Import(self, node: ast.Import) -> list[ast.stmt]:
+        """Resolve module-level absolute imports; nested copies stay untouched."""
+        if self._scope:
             return [node]
-        if isinstance(node, ast.ImportFrom) and is_future_import(node):
+        return [retained] if (retained := self._module(node)) else []
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> list[ast.stmt]:
+        """Dispatch a 'from' import to the future, typing, nested or local rule."""
+        if is_future_import(node):
             self._future(node)
             return []
-        if isinstance(node, ast.ImportFrom) and any(a.name == "*" for a in node.names):
-            self.module.fail(
-                node, "Wildcard imports are unsupported; list imported symbols explicitly."
-            )
-        if not top_level:
-            if not isinstance(node, ast.ImportFrom):
-                return [node]
-            if self.source.locate(self._base_name(node)) is not None:
-                self.module.fail(node, "Local imports must be unconditional and at module level.")
-            return [node]
-        if isinstance(node, ast.Import):
-            return self._module(node)
-        return self._from(node)
+        if not self._guarded:
+            return self._from(node) if not self._scope else self._nested_import(node)
+        self._typing_import(node)
+        return [node]
 
-    def _module(self, node: ast.Import) -> list[ast.stmt]:
+    @property
+    def typing_names(self) -> set[str]:
+        """Names bound only by imports under a TYPE_CHECKING guard."""
+        return {
+            name
+            for block in ast.walk(self.module.tree)
+            if is_guard(block, TYPE_CHECKING)
+            for statement in block.body
+            if isinstance(statement, (ast.Import, ast.ImportFrom))
+            for name in bound_by_import(statement)
+        }
+
+    def _scoped(self, node):
+        """Visit the children of a node that opens a new scope."""
+        self._scope += 1
+        try:
+            self.generic_visit(node)
+        finally:
+            self._scope -= 1
+        return node
+
+    def _module(self, node: ast.Import) -> ast.Import | None:
         """Resolve 'import a.b as c': local modules become aliases, the rest stays imported."""
-        retained = []
-        for alias in node.names:
-            bound = alias.asname or alias.name.split(".")[0]
-            target = alias.name if alias.asname else bound
-            if self.source.locate(alias.name) is None:
-                retained.append(alias)
-                self.bind(bound, Binding.external(target), node)
-                continue
-            self.dependency(alias.name, node)
-            self._register_alias(bound, target, node)
-        return [ast.copy_location(ast.Import(names=retained), node)] if retained else []
+        retained = [alias for alias in node.names if self._keep_module_alias(alias, node)]
+        return ast.copy_location(ast.Import(names=retained), node) if retained else None
 
     def _from(self, node: ast.ImportFrom) -> list[ast.stmt]:
         """Resolve 'from base import x': local submodules become aliases, symbols re-export."""
+        if any(alias.name == "*" for alias in node.names):
+            self.module.fail(
+                node, "Wildcard imports are unsupported; list imported symbols explicitly."
+            )
         base = self._base_name(node)
-        if all(self.source.locate(f"{base}.{a.name}") is not None for a in node.names):
+        if all(self.source.locate(f"{base}.{alias.name}") is not None for alias in node.names):
             for alias in node.names:
                 self._bind_local(f"{base}.{alias.name}", node, alias.asname or alias.name)
             return []
@@ -96,20 +111,31 @@ class ImportResolver:
                     node,
                 )
             return [node]
-        replacement: list[ast.stmt] = []
-        for alias in node.names:
-            if not self._bind_symbol(base, alias, node):
-                if alias.asname and alias.asname != alias.name:
-                    replacement.append(
-                        ast.copy_location(
-                            ast.Assign(
-                                targets=[ast.Name(id=alias.asname, ctx=ast.Store())],
-                                value=ast.Name(id=alias.name, ctx=ast.Load()),
-                            ),
-                            node,
-                        )
-                    )
-        return replacement
+        return [
+            statement for alias in node.names for statement in self._reexport(base, alias, node)
+        ]
+
+    def _nested_import(self, node: ast.ImportFrom) -> list[ast.stmt]:
+        """Reject local imports that a flat bundle cannot reproduce in a nested block."""
+        if self.source.locate(self._base_name(node)) is not None:
+            self.module.fail(node, "Local imports must be unconditional and at module level.")
+        return [node]
+
+    def _reexport(self, base: str, alias: ast.alias, node: ast.AST) -> list[ast.stmt]:
+        """Bind one re-exported symbol, emitting an alias assignment only when renaming."""
+        if self._bind_symbol(base, alias, node):
+            return []
+        if alias.asname and alias.asname != alias.name:
+            return [
+                ast.copy_location(
+                    ast.Assign(
+                        targets=[ast.Name(id=alias.asname, ctx=ast.Store())],
+                        value=ast.Name(id=alias.name, ctx=ast.Load()),
+                    ),
+                    node,
+                )
+            ]
+        return []
 
     def dependency(self, name: str, node: ast.AST) -> bool:
         """Include a local dependency; returns whether it was bundled."""
@@ -152,6 +178,17 @@ class ImportResolver:
             self.module.fail(node, f"Rebinding imported name {name!r} is unsupported.")
         bindings[name] = value
 
+    def _keep_module_alias(self, alias: ast.alias, node: ast.AST) -> bool:
+        """Keep an external 'import' alias; a local module becomes a bundle alias instead."""
+        bound = alias.asname or alias.name.split(".")[0]
+        target = alias.name if alias.asname else bound
+        if self.source.locate(alias.name) is not None:
+            self.dependency(alias.name, node)
+            self._register_alias(bound, target, node)
+            return False
+        self.bind(bound, Binding.external(target), node)
+        return True
+
     def _register_alias(self, bound: str, target: str, node: ast.AST) -> None:
         """Remember a local module alias, rejecting conflicting redefinitions."""
         aliases = self.module.namespace.aliases
@@ -178,7 +215,7 @@ class ImportResolver:
         if any(alias.name != "annotations" or alias.asname for alias in node.names):
             self.module.fail(node, "Only 'from __future__ import annotations' is supported.")
 
-    def _type_checking_import(self, node: ast.ImportFrom) -> None:
+    def _typing_import(self, node: ast.ImportFrom) -> None:
         """Bundle a local import under TYPE_CHECKING without ordering or rewriting it."""
         name = self._base_name(node)
         path = self.source.locate(name)
@@ -191,5 +228,5 @@ def resolve_all(source) -> None:
     resolved: set[str] = set()
     while pending := [name for name in source.modules if name not in resolved]:
         for name in pending:
-            ImportResolver(source, source.modules[name]).resolve()
+            ImportsTransform(source, source.modules[name]).resolve()
             resolved.add(name)

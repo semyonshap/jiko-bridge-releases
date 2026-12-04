@@ -17,13 +17,18 @@ class HoistTransform(ast.NodeTransformer):
         return node
 
     def _take(self, node: ast.stmt) -> bool:
-        """Whether the statement is an import, recording it for the caller."""
+        """Whether the statement is an import, recording one alias per statement."""
         if not is_import(node):
             return False
         if isinstance(node, ast.Import):
-            self.statements.extend(ast.Import(names=[alias]) for alias in node.names)
+            self.statements.extend(
+                ast.copy_location(ast.Import(names=[alias]), node) for alias in node.names
+            )
         else:
             self.statements.append(
-                ast.ImportFrom(module=node.module, names=list(node.names), level=node.level)
+                ast.copy_location(
+                    ast.ImportFrom(module=node.module, names=list(node.names), level=node.level),
+                    node,
+                )
             )
         return True

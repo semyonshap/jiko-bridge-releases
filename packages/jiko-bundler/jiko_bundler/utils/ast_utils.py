@@ -3,9 +3,6 @@
 import ast
 from typing import TypeGuard
 
-# Attribute set on import nodes that live inside a 'if TYPE_CHECKING:' guard.
-TYPE_CHECKING_FLAG = "_type_checking"
-
 
 def main_guard(node: ast.AST) -> TypeGuard[ast.If]:
     """Whether the node is a top-level 'if __name__ == "__main__":' guard."""
@@ -43,24 +40,6 @@ def is_future_import(node: ast.AST) -> TypeGuard[ast.ImportFrom]:
     return isinstance(node, ast.ImportFrom) and node.module == "__future__"
 
 
-def is_type_checking(node: ast.AST) -> TypeGuard[ast.Import | ast.ImportFrom]:
-    """Whether the node is an import marked as typing-only."""
-    if not isinstance(node, (ast.Import, ast.ImportFrom)):
-        return False
-    return bool(getattr(node, TYPE_CHECKING_FLAG, False))
-
-
-def mark_type_checking(node: ast.AST) -> None:
-    """Flag an import node as typing-only without a side table."""
-    setattr(node, TYPE_CHECKING_FLAG, True)
-
-
-def mark_type_checking_imports(tree: ast.Module, guard: str) -> None:
-    """Flag every import inside a top-level 'if <guard>:' block."""
-    for statement in guarded_imports(tree.body, guard):
-        mark_type_checking(statement)
-
-
 def make_module(body: list[ast.stmt]) -> ast.Module:
     """Wrap statements in a fresh module node."""
     return ast.Module(body=body, type_ignores=[])
@@ -76,21 +55,6 @@ def is_guard(node: ast.AST, name: str) -> TypeGuard[ast.If]:
     return isinstance(node, ast.If) and any(
         isinstance(item, ast.Name) and item.id == name for item in ast.walk(node.test)
     )
-
-
-def guard_blocks(body: list[ast.stmt], name: str) -> list[ast.If]:
-    """Top-level 'if <name>:' blocks of a statement list."""
-    return [node for node in body if is_guard(node, name)]
-
-
-def guarded_imports(body: list[ast.stmt], name: str) -> list[ast.Import | ast.ImportFrom]:
-    """Imports that sit directly inside a top-level 'if <name>:' block."""
-    return [
-        statement
-        for block in guard_blocks(body, name)
-        for statement in block.body
-        if isinstance(statement, (ast.Import, ast.ImportFrom))
-    ]
 
 
 def bound_by_import(node: ast.Import | ast.ImportFrom) -> set[str]:

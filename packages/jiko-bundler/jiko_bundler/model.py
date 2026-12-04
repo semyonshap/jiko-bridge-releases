@@ -6,7 +6,7 @@ from enum import Enum
 from pathlib import Path
 from typing import NoReturn
 
-from .utils import bound_by_import, is_future_import, is_type_checking
+from .utils import is_future_import
 
 
 class BundleError(ValueError):
@@ -77,21 +77,12 @@ class Module:
     tree: ast.Module
     dependencies: set[str] = field(default_factory=set)
     namespace: Namespace = field(default_factory=Namespace)
+    typing_names: set[str] = field(default_factory=set)
 
     @property
     def future_annotations(self) -> bool:
         """Whether the module postpones annotations with a __future__ import."""
         return any(is_future_import(item) for item in self.tree.body)
-
-    @property
-    def type_checking_names(self) -> set[str]:
-        """Names bound only by typing-only imports under a TYPE_CHECKING guard."""
-        return {
-            name
-            for item in ast.walk(self.tree)
-            if is_type_checking(item)
-            for name in bound_by_import(item)
-        }
 
     def fail(self, node: ast.AST, message: str) -> NoReturn:
         """Raise a diagnostic at the originating source location."""

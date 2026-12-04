@@ -1,6 +1,9 @@
 """Extraction of the module docstring before a code section is emitted."""
 
 import ast
+from typing import cast
+
+from ...utils import docstring
 
 
 class ModuleDocstringTransform(ast.NodeTransformer):
@@ -11,7 +14,7 @@ class ModuleDocstringTransform(ast.NodeTransformer):
 
     def visit_Module(self, node: ast.Module) -> ast.Module:
         """Record the docstring and drop it from the emitted body."""
-        self.text = ast.get_docstring(node, clean=False)
-        if self.text is not None:
-            node.body = node.body[1:]
+        if node.body and docstring(node.body[0]):
+            statement = cast(ast.Expr, node.body.pop(0))
+            self.text = cast(str, cast(ast.Constant, statement.value).value)
         return node

@@ -3,8 +3,7 @@
 import ast
 
 from ...model import Binding, Module
-
-_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+from ...utils import bound_by_import, is_import
 
 
 class BindingVisitor(ast.NodeVisitor):
@@ -22,15 +21,29 @@ class BindingVisitor(ast.NodeVisitor):
             if name in self.namespace.bindings:
                 self.module.fail(self.module.tree, f"Local module alias {name!r} is rebound.")
 
-    def visit(self, node: ast.AST):
-        """Track whether the node is nested inside a function, lambda or class."""
-        if isinstance(node, _SCOPES):
-            self._depth += 1
-            try:
-                return super().generic_visit(node)
-            finally:
-                self._depth -= 1
-        return super().visit(node)
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        """Enter a function scope."""
+        self._scoped(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        """Enter a coroutine scope."""
+        self._scoped(node)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        """Enter a class scope."""
+        self._scoped(node)
+
+    def visit_Lambda(self, node: ast.Lambda) -> None:
+        """Enter a lambda scope."""
+        self._scoped(node)
+
+    def _scoped(self, node: ast.AST) -> None:
+        """Visit a node whose body raises the scope depth."""
+        self._depth += 1
+        try:
+            self.generic_visit(node)
+        finally:
+            self._depth -= 1
 
     def visit_Name(self, node: ast.Name) -> None:
         """Module-level names bind; nested reads reference, nested writes shadow."""
@@ -56,26 +69,12 @@ class BindingVisitor(ast.NodeVisitor):
             self.module.fail(self.module.tree, f"Module alias {name!r} is shadowed.")
 
 
-def collect(module: Module) -> None:
-    """Fill the module namespace from its tree."""
-    BindingVisitor(module).run()
-
-
 def nested_imports(module: Module) -> set[str]:
     """Names bound by imports that are not direct module-body imports."""
-    found: set[str] = set()
-    for node in ast.walk(module.tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            found |= _bound(node)
-    direct: set[str] = set()
-    for node in module.tree.body:
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            direct |= _bound(node)
+    found = {
+        name for node in ast.walk(module.tree) if is_import(node) for name in bound_by_import(node)
+    }
+    direct = {
+        name for node in module.tree.body if is_import(node) for name in bound_by_import(node)
+    }
     return found - direct
-
-
-def _bound(node: ast.Import | ast.ImportFrom) -> set[str]:
-    """Names one import statement binds."""
-    if isinstance(node, ast.Import):
-        return {alias.asname or alias.name.split(".")[0] for alias in node.names}
-    return {alias.asname or alias.name for alias in node.names if alias.name != "*"}

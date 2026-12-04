@@ -33,11 +33,13 @@ class FlattenTransform(ast.NodeTransformer):
         symbol = parts.pop(0)
         identity(self.modules, target, symbol)
         if symbol in namespace.shadowed:
-            self.module.fail(node, f"Flattened symbol {symbol!r} could capture a local binding.")
-        replacement: ast.expr = ast.Name(id=symbol, ctx=ast.Load())
+            self.module.fail(node, f"Flattened symbol {symbol!r} would capture a local binding.")
+        replacement: ast.expr = ast.copy_location(ast.Name(id=symbol, ctx=ast.Load()), node)
         for attribute in parts:
-            replacement = ast.Attribute(value=replacement, attr=attribute, ctx=ast.Load())
-        return ast.copy_location(replacement, node)
+            replacement = ast.copy_location(
+                ast.Attribute(value=replacement, attr=attribute, ctx=ast.Load()), node
+            )
+        return replacement
 
     def visit_Name(self, node) -> ast.AST:
         """Module aliases may only occur as the root of an attribute access."""

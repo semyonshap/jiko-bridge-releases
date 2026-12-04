@@ -10,7 +10,7 @@ from ...utils import docstring_ids, main_guard
 SYS_BINDING = Binding.external("sys")
 
 
-class ForbiddenConstructs(ast.NodeVisitor):
+class ForbiddenVisitor(ast.NodeVisitor):
     """Fails on constructs the flat bundle cannot reproduce."""
 
     def __init__(self, module: Module) -> None:

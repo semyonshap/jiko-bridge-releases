@@ -53,17 +53,6 @@ module = ["bpy", "bpy.*", "bmesh", "bmesh.*", "mathutils", "mathutils.*", "addon
 ignore_missing_imports = true
 follow_imports = "skip"
 
-[tool.black]
-line-length = 100
-target-version = ["py310"]
-skip-string-normalization = true
-include = '\.pyi?$|\.pyp$'
-
-[tool.isort]
-profile = "black"
-line_length = 100
-supported_extensions = ["py", "pyi", "pyx", "pyp"]
-
 [tool.ruff]
 line-length = 100
 target-version = "py310"

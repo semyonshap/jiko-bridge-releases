@@ -6,3 +6,7 @@ env/
 logs/
 
 cache/
+
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

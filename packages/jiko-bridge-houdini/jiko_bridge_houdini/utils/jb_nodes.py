@@ -3,6 +3,7 @@
 from typing import cast
 
 import hou
+
 from jiko_bridge_houdini.utils.jb_utils_params import set_parms
 
 
@@ -32,7 +33,9 @@ def get_sublayer_node() -> hou.LopNode:
     """
     network = network_editor_node()
     nodes = [node for node in network.children() if node.type().name() == "sublayer"]
-    node = next((node for node in nodes if node.isSelected()), nodes[0] if nodes else None)
+    node = next(
+        (node for node in nodes if node.isSelected()), nodes[0] if nodes else None
+    )
     if node is not None:
         return cast(hou.LopNode, node)
     created = cast(hou.LopNode, network.createNode("sublayer", "jiko_scene"))

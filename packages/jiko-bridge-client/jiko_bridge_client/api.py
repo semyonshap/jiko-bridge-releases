@@ -4,7 +4,6 @@ import platform
 import time
 import urllib.error
 import urllib.request
-from typing import Optional
 
 from .logger import get_logger, log_http
 from .models import AssetModel
@@ -25,7 +24,9 @@ def _get_port() -> int:
     if system == "Windows":
         path = os.path.join(os.getenv("APPDATA", ""), "jiko-bridge", "settings.json")
     elif system == "Darwin":
-        path = os.path.expanduser("~/Library/Application Support/jiko-bridge/settings.json")
+        path = os.path.expanduser(
+            "~/Library/Application Support/jiko-bridge/settings.json"
+        )
     else:
         base = os.getenv("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
         path = os.path.join(base, "jiko-bridge", "settings.json")
@@ -44,7 +45,7 @@ def _get_port() -> int:
 class JbAPI:
     """Client for communicating with the Jiko Bridge API server."""
 
-    def __init__(self, host: str = "localhost", port: Optional[int] = None):
+    def __init__(self, host: str = "localhost", port: int | None = None):
         self.base_url = f"http://{host}:{port or _get_port()}"
         self._available = False
         self._checked_at = 0.0
@@ -52,13 +53,15 @@ class JbAPI:
     def _request(
         self,
         endpoint: str,
-        payload: Optional[dict] = None,
+        payload: dict | None = None,
         method: str = "GET",
         timeout: int = 15,
-    ) -> Optional[dict]:
+    ) -> dict | None:
         if not self.is_available():
             logger.error(
-                "Jiko Bridge is unavailable, the request was cancelled: %s %s", method, endpoint
+                "Jiko Bridge is unavailable, the request was cancelled: %s %s",
+                method,
+                endpoint,
             )
             return None
 
@@ -81,10 +84,10 @@ class JbAPI:
     def _asset(
         self,
         endpoint: str,
-        payload: Optional[dict] = None,
+        payload: dict | None = None,
         method: str = "GET",
         timeout: int = 15,
-    ) -> Optional[AssetModel]:
+    ) -> AssetModel | None:
         """Query an asset endpoint and decode the reply into an asset."""
         data = (self._request(endpoint, payload, method, timeout) or {}).get("data")
         return AssetModel.from_dict(data) if data else None
@@ -106,26 +109,26 @@ class JbAPI:
         except (urllib.error.URLError, OSError):
             return False
 
-    def get_active_asset(self) -> Optional[AssetModel]:
+    def get_active_asset(self) -> AssetModel | None:
         """Get the currently active asset based on selection or context."""
         return self._asset("/api/asset/active")
 
-    def get_asset_by_search(self, search_key: str) -> Optional[AssetModel]:
+    def get_asset_by_search(self, search_key: str) -> AssetModel | None:
         """Search for an Asset by a free-form key."""
         return self._asset("/api/asset", {"searchKey": search_key}, "POST")
 
-    def get_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+    def get_asset(self, asset: AssetModel) -> AssetModel | None:
         """Get Asset by an AssetModel object."""
         return self._asset("/api/asset", asset.to_dict(), "POST")
 
-    def create_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+    def create_asset(self, asset: AssetModel) -> AssetModel | None:
         """Create a new Asset with the given files and optional metadata."""
         return self._asset("/api/asset/create", asset.to_dict(), "POST", 300)
 
-    def update_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+    def update_asset(self, asset: AssetModel) -> AssetModel | None:
         """Update an existing Asset's files and metadata."""
         return self._asset("/api/asset/update", asset.to_dict(), "POST", 30)
 
-    def select_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+    def select_asset(self, asset: AssetModel) -> AssetModel | None:
         """Make the given asset the active one in Jiko Bridge."""
         return self._asset("/api/asset/select", asset.to_dict(), "POST")

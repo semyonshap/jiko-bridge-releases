@@ -3,6 +3,8 @@
 from typing import TypeAlias
 
 import hou
+from pxr import Usd
+
 from jiko_bridge_client import (
     JbAssetExporterABC,
     JbAssetImporterABC,
@@ -13,7 +15,6 @@ from jiko_bridge_client import (
     JbSceneABC,
     JbSettingsABC,
 )
-from pxr import Usd
 
 JbObject: TypeAlias = Usd.Prim
 JbContainer: TypeAlias = Usd.Stage
@@ -23,7 +24,9 @@ JbMaterial: TypeAlias = Usd.Prim
 
 JbData: TypeAlias = JbContainer | JbObject | JbMaterial
 
-JbSceneBase: TypeAlias = JbSceneABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
+JbSceneBase: TypeAlias = JbSceneABC[
+    JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
+]
 
 JbAssetImporterBase: TypeAlias = JbAssetImporterABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
@@ -31,7 +34,9 @@ JbAssetImporterBase: TypeAlias = JbAssetImporterABC[
 JbAssetExporterBase: TypeAlias = JbAssetExporterABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]
-JbAssetSoloBase: TypeAlias = JbAssetSoloABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
+JbAssetSoloBase: TypeAlias = JbAssetSoloABC[
+    JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
+]
 JbAssetPreviewBase: TypeAlias = JbAssetPreviewABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]

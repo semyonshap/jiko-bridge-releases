@@ -19,7 +19,9 @@ for name in ("jiko-bridge-blend", "jiko-bridge-client"):
 _loaded = sys.modules.get("jiko_bridge_blend")
 _loaded_root = Path(getattr(_loaded, "__file__", "") or "").resolve().parent.parent
 if _loaded is not None and _loaded_root != SOURCE_ROOT:
-    raise RuntimeError("Jiko Bridge is already loaded. Enable only the development addon.")
+    raise RuntimeError(
+        "Jiko Bridge is already loaded. Enable only the development addon."
+    )
 
 bl_info = {
     "name": "Jiko Bridge (dev)",
@@ -33,4 +35,5 @@ bl_info = {
     "tracker_url": "https://t.me/withjiko",
 }
 
-from .jb_development import register, unregister  # pylint: disable=wrong-import-position
+from .jb_development import register as register  # noqa: E402
+from .jb_development import unregister as unregister  # noqa: E402

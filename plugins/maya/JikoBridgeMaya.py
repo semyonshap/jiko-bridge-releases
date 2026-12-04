@@ -1,11 +1,9 @@
-import maya.cmds as cmds
-import maya.OpenMaya as OpenMaya
-import maya.OpenMayaMPx as OpenMayaMPx
 from jb_api import JB_API
 from jb_asset_importer import JB_AssetImporter
-from maya import OpenMayaUI
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtWidgets
 from shiboken6 import wrapInstance
+
+from maya import OpenMayaMPx, OpenMayaUI
 
 
 def get_maya_main_window():
@@ -15,7 +13,7 @@ def get_maya_main_window():
 
 class JB_CommandsDialog(QtWidgets.QDialog):
     def __init__(self, parent=None):
-        super(JB_CommandsDialog, self).__init__(parent)
+        super().__init__(parent)
         self.api = JB_API()
         self.importer = JB_AssetImporter()
 
@@ -40,15 +38,15 @@ class JB_CommandsDialog(QtWidgets.QDialog):
         return None
 
     def closeEvent(self, event):
-        super(JB_CommandsDialog, self).closeEvent(event)
+        super().closeEvent(event)
 
 
 def show_ui():
-    global ui
+    global ui  # noqa: PLW0603
     try:
         ui.close()
         ui.deleteLater()
-    except:
+    except Exception:  # noqa: BLE001
         pass
     ui = JB_CommandsDialog(parent=get_maya_main_window())
     ui.show()

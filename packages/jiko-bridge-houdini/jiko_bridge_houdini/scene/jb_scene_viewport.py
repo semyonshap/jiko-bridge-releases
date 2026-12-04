@@ -1,10 +1,10 @@
 """Houdini viewport: selection, framing and the viewport capture."""
 
 from pathlib import Path
-from typing import Optional
 
 import hdefereval
 import hou
+
 from jiko_bridge_houdini.jb_types import JbData
 from jiko_bridge_houdini.scene.jb_scene_base import JbSceneBase
 
@@ -35,7 +35,7 @@ class JbSceneViewport(JbSceneBase):
         if isinstance(viewer, hou.SceneViewer):
             hdefereval.executeDeferred(lambda: viewer.curViewport().frameAll())
 
-    def capture_viewport(self) -> Optional[str]:
+    def capture_viewport(self) -> str | None:
         """Save what the current view of the viewport shows to a temporary image file."""
         viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
         if not isinstance(viewer, hou.SceneViewer):

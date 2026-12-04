@@ -6,7 +6,11 @@ build-backend = "hatchling.build"
 name = "jiko-bridge-houdini"
 dynamic = ["version"]
 requires-python = ">=3.10"
-dependencies = ["jiko-bridge-client>=1.0.0", "jiko-bridge-usd>=1.0.0"]
+dependencies = ["jiko-bridge-client", "jiko-bridge-usd"]
+
+[tool.uv.sources]
+jiko-bridge-client = { workspace = true }
+jiko-bridge-usd = { workspace = true }
 
 [tool.hatch.version]
 path = "jiko_bridge_houdini/__init__.py"

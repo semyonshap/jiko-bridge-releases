@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import bpy
+
 from jiko_bridge_client import AssetModel, JbExportResult
 
 from ..jb_settings import JbSettings

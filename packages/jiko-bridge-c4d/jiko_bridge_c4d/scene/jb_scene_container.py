@@ -1,15 +1,18 @@
-from typing import Optional
 
 import c4d
+<<<<<<< Updated upstream
+from jiko_bridge_client import AssetModel
+=======
+>>>>>>> Stashed changes
+
 from jiko_bridge_c4d.jb_types import JbContainer
 from jiko_bridge_c4d.scene.jb_scene_asset import JbSceneAsset
-from jiko_bridge_client import AssetModel
 
 
 class JbSceneContainer(JbSceneAsset):
     """Container and asset management: null objects, user data, collections."""
 
-    def get_container(self, asset: AssetModel) -> Optional[JbContainer]:
+    def get_container(self, asset: AssetModel) -> JbContainer | None:
         """The container null of an asset, once it already holds its model."""
         container = self.source.SearchObject(self.container_name(asset))
         if container is None or not container.GetChildren():
@@ -39,12 +42,14 @@ class JbSceneContainer(JbSceneAsset):
 
         obj.SetName(name)
         obj[c4d.ID_BASELIST_ICON_FILE] = "12499"
-        obj[c4d.ID_BASELIST_ICON_COLORIZE_MODE] = c4d.ID_BASELIST_ICON_COLORIZE_MODE_CUSTOM
+        obj[c4d.ID_BASELIST_ICON_COLORIZE_MODE] = (
+            c4d.ID_BASELIST_ICON_COLORIZE_MODE_CUSTOM
+        )
         obj[c4d.ID_BASELIST_ICON_COLOR] = c4d.Vector(0.071, 0.949, 0.85)
 
         return obj
 
-    def get_container_from_data(self, data) -> Optional[JbContainer]:
+    def get_container_from_data(self, data) -> JbContainer | None:
         if self.is_container(data):
             return data
         if not isinstance(data, c4d.BaseObject):
@@ -76,7 +81,7 @@ class JbSceneContainer(JbSceneAsset):
                     obj.Remove()
 
         if count > 0:
-            self.logger.debug('Cleanup empty nulls: %s', count)
+            self.logger.debug("Cleanup empty nulls: %s", count)
 
         c4d.CallCommand(12168)
 

@@ -8,11 +8,11 @@ import functools
 import inspect
 import os
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 TRACE = os.getenv("JB_TRACE", "").strip().lower() in ("1", "true", "yes", "on")
 
-WRITER: list[Optional[Callable[[str], None]]] = [None]
+WRITER: list[Callable[[str], None] | None] = [None]
 DEPTH: list[int] = [0]
 
 

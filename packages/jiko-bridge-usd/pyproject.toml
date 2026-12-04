@@ -7,7 +7,10 @@ name = "jiko-bridge-usd"
 dynamic = ["version"]
 description = "USD scene layer shared by Jiko Bridge plugins that work on USD stages."
 requires-python = ">=3.10"
-dependencies = ["jiko-bridge-client>=1.0.0"]
+dependencies = ["jiko-bridge-client"]
+
+[tool.uv.sources]
+jiko-bridge-client = { workspace = true }
 
 [tool.hatch.version]
 path = "jiko_bridge_usd/__init__.py"

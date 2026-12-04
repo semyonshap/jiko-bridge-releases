@@ -1,6 +1,7 @@
 """Popup menu of the Cinema 4D plugin, with one entry per command."""
 
 import c4d
+
 from jiko_bridge_c4d.jb_commands import JbCommands
 from jiko_bridge_c4d.jb_types import JbSource
 from jiko_bridge_c4d.ui.jb_ui_settings import JbUiSettings

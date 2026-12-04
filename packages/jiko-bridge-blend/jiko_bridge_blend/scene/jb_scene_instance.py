@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import List
-
 import bmesh
 import bpy
 
@@ -62,7 +60,7 @@ class JbSceneInstance(JbSceneContainer):
 
         return obj
 
-    def get_names_from_placeholder(self, obj) -> List[str]:
+    def get_names_from_placeholder(self, obj) -> list[str]:
         names = set()
 
         if (

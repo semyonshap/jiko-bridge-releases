@@ -1,7 +1,7 @@
 import os
-from typing import Optional
 
 import hou
+
 from jiko_bridge_houdini.jb_utils import absolute_path
 
 
@@ -10,7 +10,7 @@ def cache_key(path: str) -> str:
     return os.path.normcase(absolute_path(path or ""))
 
 
-def layer_index(node: hou.OpNode, key: str) -> Optional[int]:
+def layer_index(node: hou.OpNode, key: str) -> int | None:
     """Instance index of the sublayer entry of a node whose filepath matches the key."""
     count = node.parm("num_files")
     if count is None:

@@ -10,6 +10,7 @@ import re
 import urllib.error
 import urllib.request
 from abc import ABC, abstractmethod
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from logging import Logger
@@ -17,12 +18,8 @@ from pathlib import Path
 from typing import (
     Any,
     ClassVar,
-    Dict,
-    Generator,
     Generic,
-    List,
     Optional,
-    Tuple,
     TypeAlias,
     TypedDict,
     TypeVar,
@@ -36,8 +33,8 @@ from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdShade
 
 # --- jiko_bridge_client.logger ---
 
-JB_ENV = os.getenv('JB_ENV', 'production')
-_DEFAULT_LEVEL = logging.INFO if JB_ENV == 'production' else logging.DEBUG
+JB_ENV = os.getenv("JB_ENV", "production")
+_DEFAULT_LEVEL = logging.INFO if JB_ENV == "production" else logging.DEBUG
 
 
 def get_logger(name: str, level: int | None = None) -> logging.Logger:
@@ -51,7 +48,7 @@ def get_logger(name: str, level: int | None = None) -> logging.Logger:
         return logger
     logger.setLevel(level if level is not None else _DEFAULT_LEVEL)
     formatter = logging.Formatter(
-        '[Jiko Bridge] %(levelname)s [%(name)s] %(message)s', datefmt='%H:%M:%S'
+        "[Jiko Bridge] %(levelname)s [%(name)s] %(message)s", datefmt="%H:%M:%S"
     )
     console = logging.StreamHandler()
     console.setLevel(logging.DEBUG)
@@ -68,37 +65,43 @@ def _pretty(value: Any) -> str:
 def _error_body(error: BaseException) -> str:
     """Best-effort read of an HTTP error response body."""
     try:
-        return getattr(error, 'read')().decode(errors='replace').strip() or '-'
+        return error.read().decode(errors="replace").strip() or "-"
     except (AttributeError, OSError):
-        return '-'
+        return "-"
 
 
 def log_http(
     logger: logging.Logger,
     method: str,
     endpoint: str,
-    payload: Optional[dict] = None,
-    response: Optional[dict] = None,
-    error: Optional[BaseException] = None,
+    payload: dict | None = None,
+    response: dict | None = None,
+    error: BaseException | None = None,
 ) -> None:
     """Log one HTTP exchange: what was sent, then the reply or the failure."""
-    sent = f'{method} {endpoint}'
+    sent = f"{method} {endpoint}"
     if payload is not None:
-        sent += '\n' + _pretty(payload)
+        sent += "\n" + _pretty(payload)
     if error is None:
-        logger.debug('API response: %s\n%s', sent, _pretty(response))
+        logger.debug("API response: %s\n%s", sent, _pretty(response))
     elif isinstance(error, urllib.error.HTTPError) and error.code == 404:
-        logger.debug('JB_API not found: %s %s\nRequest: %s', error.code, error.reason, sent)
+<<<<<<< Updated upstream
+        logger.debug(
+            "JB_API not found: %s %s\nRequest: %s", error.code, error.reason, sent
+        )
+=======
+        logger.debug("JB_API not found: %s %s\nRequest: %s", error.code, error.reason, sent)
+>>>>>>> Stashed changes
     elif isinstance(error, urllib.error.HTTPError):
         logger.error(
-            'JB_API HTTP error: %s %s\nRequest: %s\nResponse: %s',
+            "JB_API HTTP error: %s %s\nRequest: %s\nResponse: %s",
             error.code,
             error.reason,
             sent,
             _error_body(error),
         )
     else:
-        logger.exception('JB_API error: %s\nRequest: %s', error, sent)
+        logger.exception("JB_API error: %s\nRequest: %s", error, sent)
 
 
 # --- jiko_bridge_client.models ---
@@ -107,39 +110,39 @@ def log_http(
 # Code by Semyon Shapoval, 2026
 
 PropertyPrimitive = Union[str, float, bool]
-PropertyValue = Union[PropertyPrimitive, List[PropertyPrimitive]]
+PropertyValue = Union[PropertyPrimitive, list[PropertyPrimitive]]
 
 
 @dataclass
 class AssetFile:
     """Represents a file associated with an asset."""
 
-    filepath: Optional[str] = None
-    asset_type: Optional[str] = None
-    bridge_type: Optional[str] = None
-    properties: Optional[Dict[str, PropertyValue]] = None
+    filepath: str | None = None
+    asset_type: str | None = None
+    bridge_type: str | None = None
+    properties: dict[str, PropertyValue] | None = None
 
     @classmethod
-    def from_dict(cls, data: dict) -> 'AssetFile':
+    def from_dict(cls, data: dict) -> "AssetFile":
         """Create an AssetFile instance from a dictionary."""
         return cls(
-            filepath=data.get('filepath', None),
-            asset_type=data.get('assetType', None),
-            bridge_type=data.get('bridgeType', None),
-            properties=data.get('properties', None),
+            filepath=data.get("filepath", None),
+            asset_type=data.get("assetType", None),
+            bridge_type=data.get("bridgeType", None),
+            properties=data.get("properties", None),
         )
 
     def to_dict(self) -> dict:
         """Convert the AssetFile instance to a dictionary."""
-        result: Dict[str, Any] = {}
+        result: dict[str, Any] = {}
         if self.filepath:
-            result['filepath'] = self.filepath
+            result["filepath"] = self.filepath
         if self.asset_type:
-            result['assetType'] = self.asset_type
+            result["assetType"] = self.asset_type
         if self.bridge_type:
-            result['bridgeType'] = self.bridge_type
+            result["bridgeType"] = self.bridge_type
         if self.properties:
-            result['properties'] = self.properties
+            result["properties"] = self.properties
         return result
 
 
@@ -147,34 +150,59 @@ class AssetFile:
 class AssetModel:
     """Represents a complete asset with its metadata and associated files."""
 
-    asset_fields: ClassVar[Tuple[str, ...]] = ('vaultName', 'packName', 'assetName', 'assetType')
+<<<<<<< Updated upstream
+    asset_fields: ClassVar[tuple[str, ...]] = (
+        "vaultName",
+        "packName",
+        "assetName",
+        "assetType",
+    )
+    vault_name: str | None = None
+    pack_name: str | None = None
+    asset_name: str | None = None
+    active_type: str | None = field(default=None, compare=False)
+    files: list[AssetFile] = field(default_factory=list, compare=False)
+    properties: dict[str, PropertyValue] = field(default_factory=dict, compare=False)
+=======
+    asset_fields: ClassVar[Tuple[str, ...]] = ("vaultName", "packName", "assetName", "assetType")
     vault_name: Optional[str] = None
     pack_name: Optional[str] = None
     asset_name: Optional[str] = None
     active_type: Optional[str] = field(default=None, compare=False)
     files: List[AssetFile] = field(default_factory=list, compare=False)
     properties: Dict[str, PropertyValue] = field(default_factory=dict, compare=False)
+>>>>>>> Stashed changes
 
     @staticmethod
-    def build_properties(**properties: Optional[PropertyValue]) -> Dict[str, PropertyValue]:
+    def build_properties(
+        **properties: PropertyValue | None,
+    ) -> dict[str, PropertyValue]:
         """Build file properties, dropping the values a DCC did not provide."""
         return {key: value for key, value in properties.items() if value is not None}
 
     @staticmethod
     def file_meters_per_unit(file: AssetFile) -> float:
         """Metres in one unit of a file, read off its exported properties."""
-        meters = (file.properties or {}).get('metersPerUnit')
+        meters = (file.properties or {}).get("metersPerUnit")
+<<<<<<< Updated upstream
+        if (
+            isinstance(meters, (int, float))
+            and (not isinstance(meters, bool))
+            and (meters > 0)
+        ):
+=======
         if isinstance(meters, (int, float)) and (not isinstance(meters, bool)) and (meters > 0):
+>>>>>>> Stashed changes
             return float(meters)
         return 1.0
 
     @staticmethod
-    def file_up_axis(file: AssetFile) -> Optional[str]:
+    def file_up_axis(file: AssetFile) -> str | None:
         """Up axis a file declares, normalized to X, Y or Z; None when it declares none."""
-        axis = (file.properties or {}).get('upAxis')
+        axis = (file.properties or {}).get("upAxis")
         if not isinstance(axis, str):
             return None
-        return next((letter for letter in axis.upper() if letter in 'XYZ'), None)
+        return next((letter for letter in axis.upper() if letter in "XYZ"), None)
 
     def __hash__(self) -> int:
         return hash((self.vault_name, self.pack_name, self.asset_name))
@@ -182,32 +210,39 @@ class AssetModel:
     @property
     def scene_key(self) -> str:
         """Pack and asset name, the key an asset is known by in the scene."""
-        return f'{self.pack_name}__{self.asset_name}'
+        return f"{self.pack_name}__{self.asset_name}"
 
-    def files_of(self, bridge_type: str) -> List[AssetFile]:
+    def files_of(self, bridge_type: str) -> list[AssetFile]:
         """The files of one bridge type, models or materials."""
         return [file for file in self.files if file.bridge_type == bridge_type]
 
     @classmethod
-    def from_string(cls, value: str) -> Optional['AssetModel']:
+    def from_string(cls, value: str) -> Optional["AssetModel"]:
         """Parse packName / assetName from a placeholder object/tag name."""
-        normalized = re.sub('\\.\\d+$', '', value)
-        pattern = re.compile('(?P<pack>.+?)__(?P<asset>.+?)$')
-        legacy = re.compile('(?P<pack>.+?)_pack_(?P<asset>.+?)_asset$')
+        normalized = re.sub("\\.\\d+$", "", value)
+        pattern = re.compile("(?P<pack>.+?)__(?P<asset>.+?)$")
+        legacy = re.compile("(?P<pack>.+?)_pack_(?P<asset>.+?)_asset$")
         for candidate in (pattern, legacy):
             m = candidate.match(normalized)
             if m:
-                return cls(pack_name=m.group('pack'), asset_name=m.group('asset'))
+                return cls(pack_name=m.group("pack"), asset_name=m.group("asset"))
         return None
 
     @classmethod
     def from_container_fields(
         cls,
+<<<<<<< Updated upstream
+        pack_name: str | None,
+        asset_name: str | None,
+        active_type: str | None = None,
+        vault_name: str | None = None,
+=======
         pack_name: Optional[str],
         asset_name: Optional[str],
         active_type: Optional[str] = None,
         vault_name: Optional[str] = None,
-    ) -> Optional['AssetModel']:
+>>>>>>> Stashed changes
+    ) -> Optional["AssetModel"]:
         """Build an asset from the fields a container stores, or None if incomplete."""
         if not (pack_name and asset_name):
             return None
@@ -219,32 +254,32 @@ class AssetModel:
         )
 
     @classmethod
-    def from_dict(cls, data: dict) -> 'AssetModel':
+    def from_dict(cls, data: dict) -> "AssetModel":
         """Create an AssetModel instance from a dictionary."""
         return cls(
-            vault_name=data.get('vaultName'),
-            pack_name=data.get('packName'),
-            asset_name=data.get('assetName'),
-            files=[AssetFile.from_dict(f) for f in data.get('files', [])],
-            properties=data.get('properties') or {},
+            vault_name=data.get("vaultName"),
+            pack_name=data.get("packName"),
+            asset_name=data.get("assetName"),
+            files=[AssetFile.from_dict(f) for f in data.get("files", [])],
+            properties=data.get("properties") or {},
         )
 
     def to_dict(self) -> dict:
         """Convert the AssetModel instance to a dictionary."""
-        result: Dict[str, Any] = {}
+        result: dict[str, Any] = {}
         files = list(self.files)
         if self.active_type:
             files.append(AssetFile(asset_type=self.active_type))
         if self.vault_name:
-            result['vaultName'] = self.vault_name
+            result["vaultName"] = self.vault_name
         if self.pack_name:
-            result['packName'] = self.pack_name
+            result["packName"] = self.pack_name
         if self.asset_name:
-            result['assetName'] = self.asset_name
+            result["assetName"] = self.asset_name
         if files:
-            result['files'] = [f.to_dict() for f in files]
+            result["files"] = [f.to_dict() for f in files]
         if self.properties:
-            result['properties'] = self.properties
+            result["properties"] = self.properties
         return result
 
 
@@ -258,7 +293,7 @@ class JbPlaceholderInfo(TypedDict):
 # --- jiko_bridge_client.api ---
 
 DEFAULT_PORT = 5174
-logger = get_logger('jiko_bridge_client.api')
+logger = get_logger("jiko_bridge_client.api")
 
 
 def _get_port() -> int:
@@ -268,16 +303,22 @@ def _get_port() -> int:
     unreadable, so the client always has a usable address.
     """
     system = platform.system()
-    if system == 'Windows':
-        path = os.path.join(os.getenv('APPDATA', ''), 'jiko-bridge', 'settings.json')
-    elif system == 'Darwin':
-        path = os.path.expanduser('~/Library/Application Support/jiko-bridge/settings.json')
+    if system == "Windows":
+        path = os.path.join(os.getenv("APPDATA", ""), "jiko-bridge", "settings.json")
+    elif system == "Darwin":
+<<<<<<< Updated upstream
+        path = os.path.expanduser(
+            "~/Library/Application Support/jiko-bridge/settings.json"
+        )
+=======
+        path = os.path.expanduser("~/Library/Application Support/jiko-bridge/settings.json")
+>>>>>>> Stashed changes
     else:
-        base = os.getenv('XDG_CONFIG_HOME', os.path.expanduser('~/.config'))
-        path = os.path.join(base, 'jiko-bridge', 'settings.json')
+        base = os.getenv("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
+        path = os.path.join(base, "jiko-bridge", "settings.json")
     try:
-        with open(path, 'r', encoding='utf-8') as f:
-            port = json.load(f).get('apiPort')
+        with open(path, "r", encoding="utf-8") as f:
+            port = json.load(f).get("apiPort")
         if isinstance(port, int):
             return port
     except (OSError, json.JSONDecodeError):
@@ -288,16 +329,29 @@ def _get_port() -> int:
 class JbAPI:
     """Client for communicating with the Jiko Bridge API server."""
 
-    def __init__(self, host: str = 'localhost', port: Optional[int] = None):
-        self.base_url = f'http://{host}:{port or _get_port()}'
+<<<<<<< Updated upstream
+    def __init__(self, host: str = "localhost", port: int | None = None):
+        self.base_url = f"http://{host}:{port or _get_port()}"
 
     def _request(
-        self, endpoint: str, payload: Optional[dict] = None, method: str = 'GET', timeout: int = 15
+        self,
+        endpoint: str,
+        payload: dict | None = None,
+        method: str = "GET",
+        timeout: int = 15,
+    ) -> dict | None:
+=======
+    def __init__(self, host: str = "localhost", port: Optional[int] = None):
+        self.base_url = f"http://{host}:{port or _get_port()}"
+
+    def _request(
+        self, endpoint: str, payload: Optional[dict] = None, method: str = "GET", timeout: int = 15
     ) -> Optional[dict]:
+>>>>>>> Stashed changes
         data = json.dumps(payload).encode() if payload is not None else None
-        headers = {'Content-Type': 'application/json'} if data else {}
+        headers = {"Content-Type": "application/json"} if data else {}
         req = urllib.request.Request(
-            f'{self.base_url}{endpoint}', data=data, headers=headers, method=method
+            f"{self.base_url}{endpoint}", data=data, headers=headers, method=method
         )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -309,41 +363,50 @@ class JbAPI:
         return parsed
 
     def _asset(
-        self, endpoint: str, payload: Optional[dict] = None, method: str = 'GET', timeout: int = 15
+<<<<<<< Updated upstream
+        self,
+        endpoint: str,
+        payload: dict | None = None,
+        method: str = "GET",
+        timeout: int = 15,
+    ) -> AssetModel | None:
+=======
+        self, endpoint: str, payload: Optional[dict] = None, method: str = "GET", timeout: int = 15
     ) -> Optional[AssetModel]:
+>>>>>>> Stashed changes
         """Query an asset endpoint and decode the reply into an asset."""
-        data = (self._request(endpoint, payload, method, timeout) or {}).get('data')
+        data = (self._request(endpoint, payload, method, timeout) or {}).get("data")
         return AssetModel.from_dict(data) if data else None
 
-    def get_active_asset(self) -> Optional[AssetModel]:
+    def get_active_asset(self) -> AssetModel | None:
         """Get the currently active asset based on selection or context."""
-        return self._asset('/api/asset/active')
+        return self._asset("/api/asset/active")
 
-    def get_asset_by_search(self, search_key: str) -> Optional[AssetModel]:
+    def get_asset_by_search(self, search_key: str) -> AssetModel | None:
         """Search for an Asset by a free-form key."""
-        return self._asset('/api/asset', {'searchKey': search_key}, 'POST')
+        return self._asset("/api/asset", {"searchKey": search_key}, "POST")
 
-    def get_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+    def get_asset(self, asset: AssetModel) -> AssetModel | None:
         """Get Asset by an AssetModel object."""
-        return self._asset('/api/asset', asset.to_dict(), 'POST')
+        return self._asset("/api/asset", asset.to_dict(), "POST")
 
-    def create_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+    def create_asset(self, asset: AssetModel) -> AssetModel | None:
         """Create a new Asset with the given files and optional metadata."""
-        return self._asset('/api/asset/create', asset.to_dict(), 'POST', 300)
+        return self._asset("/api/asset/create", asset.to_dict(), "POST", 300)
 
-    def update_asset(self, asset: AssetModel) -> Optional[AssetModel]:
+    def update_asset(self, asset: AssetModel) -> AssetModel | None:
         """Update an existing Asset's files and metadata."""
-        return self._asset('/api/asset/update', asset.to_dict(), 'POST', 30)
+        return self._asset("/api/asset/update", asset.to_dict(), "POST", 30)
 
 
 # --- jiko_bridge_client.contracts ---
 
-JbSourceT = TypeVar('JbSourceT')
-JbMatrixT = TypeVar('JbMatrixT')
-JbContainerT = TypeVar('JbContainerT')
-JbObjectT = TypeVar('JbObjectT')
-JbMaterialT = TypeVar('JbMaterialT')
-JbExportResult: 'TypeAlias' = Optional[tuple[str, float]]
+JbSourceT = TypeVar("JbSourceT")
+JbMatrixT = TypeVar("JbMatrixT")
+JbContainerT = TypeVar("JbContainerT")
+JbObjectT = TypeVar("JbObjectT")
+JbMaterialT = TypeVar("JbMaterialT")
+JbExportResult: "TypeAlias" = Optional[tuple[str, float]]
 
 
 class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
@@ -354,248 +417,321 @@ class JbSettingsABC(ABC, Generic[JbSourceT, JbContainerT]):
     """
 
     @abstractmethod
-    def __init__(self, source: 'JbSourceT') -> 'None': ...
+    def __init__(self, source: "JbSourceT") -> "None": ...
 
     @abstractmethod
-    def get_export_format(self) -> 'str':
+    def get_export_format(self) -> "str":
         """Return the current export format (e.g. 'fbx', 'abc')."""
 
     @abstractmethod
-    def get_import_with_materials(self) -> 'bool':
+    def get_import_with_materials(self) -> "bool":
         """Whether model import also resolves and imports the objects' materials."""
 
     @abstractmethod
-    def set_import_with_materials(self, enabled: 'bool') -> 'None':
+    def set_import_with_materials(self, enabled: "bool") -> "None":
         """Store whether model import also imports materials."""
 
-    def get_convert_space(self) -> 'bool':
+    def get_convert_space(self) -> "bool":
         """Whether an imported file is converted to the scene units and up axis."""
         return False
 
-    def set_convert_space(self, enabled: 'bool') -> 'None':
+    def set_convert_space(self, enabled: "bool") -> "None":
         """Store whether an imported file is converted to the scene units and up axis."""
 
     @abstractmethod
-    def load_solo(self) -> 'list[list[JbContainerT]]':
+    def load_solo(self) -> "list[list[JbContainerT]]":
         """Return the stored solo selections, newest first."""
 
     @abstractmethod
-    def save_solo(self, entries: 'list[list[JbContainerT]]') -> 'None':
+    def save_solo(self, entries: "list[list[JbContainerT]]") -> "None":
         """Replace the stored solo selections with the given entries, newest first."""
 
 
-class JbSceneABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbSceneABC(
+    ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Abstract base class for all Jiko Bridge scene operations."""
 
     @abstractmethod
-    def __init__(self, source: 'JbSourceT') -> 'None': ...
+    def __init__(self, source: "JbSourceT") -> "None": ...
 
     @property
     @abstractmethod
-    def source(self) -> 'JbSourceT':
+    def source(self) -> "JbSourceT":
         """Return the source scene."""
 
     @property
-    def logger(self) -> 'Logger':
+    def logger(self) -> "Logger":
         """Return the logger instance."""
         return get_logger(type(self).__module__)
 
     @abstractmethod
     def walk(
-        self, root: 'list[JbObjectT | JbContainerT | JbMaterialT]'
-    ) -> 'list[JbObjectT | JbContainerT | JbMaterialT]':
+        self, root: "list[JbObjectT | JbContainerT | JbMaterialT]"
+    ) -> "list[JbObjectT | JbContainerT | JbMaterialT]":
         """Call *fn* for every object in the root hierarchy (pre-order)."""
 
     @abstractmethod
-    def get_materials_from_objects(self, objects: 'list[JbObjectT]') -> 'list[JbMaterialT]':
+<<<<<<< Updated upstream
+    def get_materials_from_objects(
+        self, objects: "list[JbObjectT]"
+    ) -> "list[JbMaterialT]":
+=======
+    def get_materials_from_objects(self, objects: "list[JbObjectT]") -> "list[JbMaterialT]":
+>>>>>>> Stashed changes
         """Return materials used by the given objects."""
 
     @abstractmethod
-    def get_selection(self) -> 'list[JbObjectT | JbContainerT | JbMaterialT]':
+    def get_selection(self) -> "list[JbObjectT | JbContainerT | JbMaterialT]":
         """Return the currently selected objects or materials."""
 
     @abstractmethod
-    def remove_object(self, obj: 'JbObjectT') -> 'None':
+    def remove_object(self, obj: "JbObjectT") -> "None":
         """Remove the given object from the scene."""
 
     @abstractmethod
-    def get_depth(self, obj: 'JbObjectT | JbContainerT | JbMaterialT') -> 'int':
+    def get_depth(self, obj: "JbObjectT | JbContainerT | JbMaterialT") -> "int":
         """Return the depth of the given object in the hierarchy."""
 
-    def set_container_visibility(self, container: 'JbContainerT', visible: 'bool | None') -> 'None':
+<<<<<<< Updated upstream
+    def set_container_visibility(
+        self, container: "JbContainerT", visible: "bool | None"
+    ) -> "None":
+=======
+    def set_container_visibility(self, container: "JbContainerT", visible: "bool | None") -> "None":
+>>>>>>> Stashed changes
         """Show, hide or release one container; None lets it inherit from its parent.
 
         The default leaves the scene as it is.
         """
 
-    def apply_solo(self, containers: 'list[JbContainerT]') -> 'None':
+    def apply_solo(self, containers: "list[JbContainerT]") -> "None":
         """Show the given containers and hide every other one of the scene.
 
         The default leaves the scene as it is.
         """
 
-    def container_key(self, container: 'JbContainerT') -> 'str':
+    def container_key(self, container: "JbContainerT") -> "str":
         """Stable key of one container, unique inside the scene."""
         return str(id(container))
 
-    def is_equal_container(self, a: 'JbContainerT', b: 'JbContainerT') -> 'bool':
+    def is_equal_container(self, a: "JbContainerT", b: "JbContainerT") -> "bool":
         """Whether two containers are the same one of the scene."""
         return self.container_key(a) == self.container_key(b)
 
     @staticmethod
-    def container_name(asset: 'AssetModel') -> 'str':
+    def container_name(asset: "AssetModel") -> "str":
         """Name the scene gives to the container that holds the contents of an asset."""
-        return f'Asset_{asset.pack_name}_{asset.asset_name}'
+        return f"Asset_{asset.pack_name}_{asset.asset_name}"
 
     @abstractmethod
-    def get_container(self, asset: 'AssetModel') -> 'Optional[JbContainerT]':
+<<<<<<< Updated upstream
+    def get_container(self, asset: "AssetModel") -> "JbContainerT | None":
+=======
+    def get_container(self, asset: "AssetModel") -> "Optional[JbContainerT]":
+>>>>>>> Stashed changes
         """Get the container of the given asset, once it already holds its model."""
 
     @abstractmethod
     def create_container(
-        self, asset: 'AssetModel', file: 'Optional[AssetFile]' = None
-    ) -> 'JbContainerT':
+<<<<<<< Updated upstream
+        self, asset: "AssetModel", file: "AssetFile | None" = None
+=======
+        self, asset: "AssetModel", file: "Optional[AssetFile]" = None
+>>>>>>> Stashed changes
+    ) -> "JbContainerT":
         """Create the container of the given asset and store its asset data."""
 
     @abstractmethod
     def set_asset_data(
-        self, container: 'JbContainerT', asset: 'AssetModel', file: 'Optional[AssetFile]' = None
-    ) -> 'None':
+<<<<<<< Updated upstream
+        self,
+        container: "JbContainerT",
+        asset: "AssetModel",
+        file: "AssetFile | None" = None,
+=======
+        self, container: "JbContainerT", asset: "AssetModel", file: "Optional[AssetFile]" = None
+>>>>>>> Stashed changes
+    ) -> "None":
         """Store asset info in the container's custom properties."""
 
     @abstractmethod
-    def get_asset_data_from_container(self, container: 'JbContainerT') -> 'Optional[AssetModel]':
+<<<<<<< Updated upstream
+    def get_asset_data_from_container(
+        self, container: "JbContainerT"
+    ) -> "AssetModel | None":
         """Parse asset info from a container's custom properties."""
 
     @abstractmethod
-    def copy_asset_data(self, src: 'JbContainerT', dst: 'JbContainerT | JbObjectT') -> 'None':
+    def copy_asset_data(
+        self, src: "JbContainerT", dst: "JbContainerT | JbObjectT"
+    ) -> "None":
         """Copy custom properties from src to dst."""
 
     @abstractmethod
-    def get_containers_from_objects(self, objects: 'list[JbObjectT]') -> 'list[JbContainerT]':
+    def get_containers_from_objects(
+        self, objects: "list[JbObjectT]"
+    ) -> "list[JbContainerT]":
         """Return asset containers found among the given objects (via instance Empties)."""
 
     @abstractmethod
-    def get_containers_from_instances(self, objects: 'list[JbObjectT]') -> 'list[JbContainerT]':
+    def get_containers_from_instances(
+        self, objects: "list[JbObjectT]"
+    ) -> "list[JbContainerT]":
+=======
+    def get_asset_data_from_container(self, container: "JbContainerT") -> "Optional[AssetModel]":
+        """Parse asset info from a container's custom properties."""
+
+    @abstractmethod
+    def copy_asset_data(self, src: "JbContainerT", dst: "JbContainerT | JbObjectT") -> "None":
+        """Copy custom properties from src to dst."""
+
+    @abstractmethod
+    def get_containers_from_objects(self, objects: "list[JbObjectT]") -> "list[JbContainerT]":
+        """Return asset containers found among the given objects (via instance Empties)."""
+
+    @abstractmethod
+    def get_containers_from_instances(self, objects: "list[JbObjectT]") -> "list[JbContainerT]":
+>>>>>>> Stashed changes
         """Return asset containers found among the given instances."""
 
     @abstractmethod
     def move_objects_to_container(
-        self, objects: 'list[JbObjectT]', container: 'JbContainerT'
-    ) -> 'None':
+        self, objects: "list[JbObjectT]", container: "JbContainerT"
+    ) -> "None":
         """Move objects into target collection."""
 
     @abstractmethod
-    def cleanup_container(self, container: 'JbContainerT') -> 'None':
+    def cleanup_container(self, container: "JbContainerT") -> "None":
         """Remove empty objects that have no children and no data."""
 
     @abstractmethod
-    def clear_container(self, container: 'JbContainerT') -> 'None':
+    def clear_container(self, container: "JbContainerT") -> "None":
         """Remove all objects from the container."""
 
     @abstractmethod
-    def get_children(self, obj: 'JbObjectT | JbContainerT') -> 'list[JbObjectT | JbContainerT]':
+<<<<<<< Updated upstream
+    def get_children(
+        self, obj: "JbObjectT | JbContainerT"
+    ) -> "list[JbObjectT | JbContainerT]":
+=======
+    def get_children(self, obj: "JbObjectT | JbContainerT") -> "list[JbObjectT | JbContainerT]":
+>>>>>>> Stashed changes
         """Return the children of the given object or container."""
 
     @staticmethod
-    def instance_name(asset: 'AssetModel', location: 'str' = '') -> 'str':
+    def instance_name(asset: "AssetModel", location: "str" = "") -> "str":
         """Name the scene gives to one instance of an asset, unique per location."""
         if not location:
-            return f'Instance_{asset.asset_name}'
+            return f"Instance_{asset.asset_name}"
         digest = hashlib.sha256(location.encode()).hexdigest()[:5]
-        return f'Instance_{asset.asset_name}_{digest}'
+        return f"Instance_{asset.asset_name}_{digest}"
 
     @abstractmethod
     def create_instance(
         self,
-        container: 'JbContainerT',
-        asset: 'AssetModel',
-        parent: 'Optional[JbContainerT]' = None,
-        source: 'Optional[JbObjectT]' = None,
-    ) -> 'Optional[JbObjectT]':
+        container: "JbContainerT",
+        asset: "AssetModel",
+<<<<<<< Updated upstream
+        parent: "JbContainerT | None" = None,
+        source: "JbObjectT | None" = None,
+    ) -> "JbObjectT | None":
         """Create an instance of an asset container, placed under the given parent."""
 
     @abstractmethod
-    def get_names_from_placeholder(self, obj: 'JbObjectT') -> 'List[str]':
+    def get_names_from_placeholder(self, obj: "JbObjectT") -> "list[str]":
+=======
+        parent: "Optional[JbContainerT]" = None,
+        source: "Optional[JbObjectT]" = None,
+    ) -> "Optional[JbObjectT]":
+        """Create an instance of an asset container, placed under the given parent."""
+
+    @abstractmethod
+    def get_names_from_placeholder(self, obj: "JbObjectT") -> "List[str]":
+>>>>>>> Stashed changes
         """Extract placeholder info from objects and remove them."""
 
     @abstractmethod
     def replace_instances_with_placeholders(
-        self, objects: 'list[JbObjectT]', source: 'JbSourceT'
-    ) -> 'list[JbObjectT]':
+        self, objects: "list[JbObjectT]", source: "JbSourceT"
+    ) -> "list[JbObjectT]":
         """Replace instances in the list with placeholders."""
 
     @abstractmethod
     def create_placeholder(
-        self, asset_model: 'AssetModel', transform: 'JbMatrixT', source: 'JbSourceT'
-    ) -> 'JbObjectT':
+        self, asset_model: "AssetModel", transform: "JbMatrixT", source: "JbSourceT"
+    ) -> "JbObjectT":
         """Create a placeholder object in the scene based on the info."""
 
     @property
     @abstractmethod
-    def up_axis(self) -> 'str':
+    def up_axis(self) -> "str":
         """Up axis the scene writes into exported files."""
 
     @abstractmethod
-    def import_file(self, file: 'AssetFile') -> 'bool':
+    def import_file(self, file: "AssetFile") -> "bool":
         """Import an asset file into the active scene."""
 
     @abstractmethod
-    def _import_fbx(self, file: 'AssetFile') -> 'bool':
+    def _import_fbx(self, file: "AssetFile") -> "bool":
         """Import an FBX file into the scene the import works in."""
 
     @abstractmethod
-    def _import_alembic(self, file: 'AssetFile') -> 'bool':
+    def _import_alembic(self, file: "AssetFile") -> "bool":
         """Import an Alembic file into the scene the import works in."""
 
     @abstractmethod
-    def export_file(self, ext: 'str') -> 'JbExportResult':
+    def export_file(self, ext: "str") -> "JbExportResult":
         """Export the active scene and return the file path with its metres per unit."""
 
     @abstractmethod
-    def _export_fbx(self, file_path: 'str') -> 'JbExportResult':
+    def _export_fbx(self, file_path: "str") -> "JbExportResult":
         """Write the scene to an FBX file at the given path."""
 
     @contextmanager
     @abstractmethod
-    def temp_source(self) -> 'Generator[Any, None, None]':
+    def temp_source(self) -> "Generator[Any, None, None]":
         """Context manager for the isolated scene the import works in."""
         yield
 
     @abstractmethod
-    def import_with_temp(self, file: 'AssetFile', target: 'JbContainerT') -> 'None':
+    def import_with_temp(self, file: "AssetFile", target: "JbContainerT") -> "None":
         """Import one asset file into an isolated scene, then copy to target collection."""
 
-    materials: 'JbMaterialImporterABC[JbSourceT, JbMaterialT]'
+    materials: "JbMaterialImporterABC[JbSourceT, JbMaterialT]"
 
-    def finish_asset(self, asset: 'AssetModel') -> 'None':
+    def finish_asset(self, asset: "AssetModel") -> "None":
         """Persist the work of one asset once it is fully imported."""
 
-    _messages: 'list[str]'
+    _messages: "list[str]"
 
     @property
-    def messages(self) -> 'list[str]':
+    def messages(self) -> "list[str]":
         """Everything the last import left unresolved, oldest first."""
-        if not hasattr(self, '_messages'):
+        if not hasattr(self, "_messages"):
             self._messages = []
         return self._messages
 
-    def message(self, text: 'str') -> 'None':
+    def message(self, text: "str") -> "None":
         """Record one thing this session could not resolve."""
         self.messages.append(text)
 
-    def report(self) -> 'str':
+    def report(self) -> "str":
         """Everything the last import left unresolved, one line per item."""
-        return '\n'.join(self.messages)
+        return "\n".join(self.messages)
 
     @abstractmethod
     def export_with_temp(
-        self, src: 'list[JbObjectT | JbContainerT]', ext: 'str'
-    ) -> 'JbExportResult':
+        self, src: "list[JbObjectT | JbContainerT]", ext: "str"
+    ) -> "JbExportResult":
         """Copy objects to isolated scene, replace instances, export."""
 
     @abstractmethod
-    def get_project_filepath(self) -> 'Optional[str]':
+<<<<<<< Updated upstream
+    def get_project_filepath(self) -> "str | None":
+=======
+    def get_project_filepath(self) -> "Optional[str]":
+>>>>>>> Stashed changes
         """Return the current project filepath, if it exists."""
 
 
@@ -603,18 +739,24 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
     """Abstract base class for Material Importers."""
 
     @abstractmethod
-    def __init__(self, source: 'JbSourceT', scene: 'JbSceneABC') -> 'None': ...
+    def __init__(self, source: "JbSourceT", scene: "JbSceneABC") -> "None": ...
 
     @abstractmethod
-    def get_material_name(self, material: 'JbMaterialT') -> 'str | None':
+    def get_material_name(self, material: "JbMaterialT") -> "str | None":
         """Get the name of a material."""
 
     @abstractmethod
-    def set_material_name(self, material: 'JbMaterialT', name: 'str'):
+    def set_material_name(self, material: "JbMaterialT", name: "str"):
         """Set the name of a material."""
 
     @abstractmethod
-    def import_material(self, asset: 'AssetModel', file: 'AssetFile') -> 'Optional[JbMaterialT]':
+<<<<<<< Updated upstream
+    def import_material(
+        self, asset: "AssetModel", file: "AssetFile"
+    ) -> "JbMaterialT | None":
+=======
+    def import_material(self, asset: "AssetModel", file: "AssetFile") -> "Optional[JbMaterialT]":
+>>>>>>> Stashed changes
         """Import a single material file into the scene."""
 
 
@@ -623,14 +765,18 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
 # Asset export workflow shared by every Jiko Bridge DCC plugin.
 
 
-class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetExporterABC(
+    ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Base class for asset exporters holding the shared export workflow.
 
     As in the importer, the source document is constructor-only and the plugin
     only names the collaborators the workflow needs.
     """
 
-    scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
+    scene_class: type[
+        JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+    ]
     settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
 
     def __init__(self, source: JbSourceT):
@@ -658,34 +804,46 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         """Return a confirmation message based on the current selection and asset containers."""
         selected_objects, asset_containers = self._collect_data()
         if asset_containers:
-            return f'Update existing assets?\n{len(asset_containers)} asset(s) will be updated'
+            return f"Update existing assets?\n{len(asset_containers)} asset(s) will be updated"
         if selected_objects:
-            return f'No asset containers found in selection. Create new asset with {len(selected_objects)} object(s)?'
-        return 'Export project.'
+            return f"No asset containers found in selection. Create new asset with {len(selected_objects)} object(s)?"
+        return "Export project."
 
-    def _collect_data(self) -> tuple[list[JbObjectT | JbContainerT], list[JbContainerT]]:
-        selected_objects = cast(List[JbObjectT | JbContainerT], self.scene.get_selection())
+    def _collect_data(
+        self,
+    ) -> tuple[list[JbObjectT | JbContainerT], list[JbContainerT]]:
+        selected_objects = cast(
+            list[JbObjectT | JbContainerT], self.scene.get_selection()
+        )
         return (
             selected_objects,
-            self.scene.get_containers_from_objects(cast(List[JbObjectT], selected_objects)),
+            self.scene.get_containers_from_objects(
+                cast(list[JbObjectT], selected_objects)
+            ),
         )
 
     def _update_asset(self, container: JbContainerT) -> None:
         asset_model = self.scene.get_asset_data_from_container(container)
         if not asset_model:
-            self.logger.error('Invalid asset information')
+            self.logger.error("Invalid asset information")
             return
         asset = self.api.get_asset(asset_model)
-        if not asset or not asset.files or (not asset.pack_name) or (not asset.asset_name):
+        if (
+            not asset
+            or not asset.files
+            or (not asset.pack_name)
+            or (not asset.asset_name)
+        ):
             self.logger.error("Failed to fetch asset '%s'.", asset_model.asset_name)
             return
         file = next(iter(asset.files))
         if not file.filepath:
             self.logger.error(
-                "Filepath missing for asset '%s'. Cannot export.", asset_model.asset_name
+                "Filepath missing for asset '%s'. Cannot export.",
+                asset_model.asset_name,
             )
             return
-        ext = Path(file.filepath.lower()).suffix.lstrip('.')
+        ext = Path(file.filepath.lower()).suffix.lstrip(".")
         if not ext:
             self.logger.error(
                 "Unable to determine export extension from filepath '%s' for '%s'.",
@@ -704,7 +862,9 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         if not exported:
             return
         filepath, meters = exported
-        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
+        properties = AssetModel.build_properties(
+            metersPerUnit=meters, upAxis=self.scene.up_axis
+        )
         asset.files = [
             AssetFile(
                 filepath=filepath,
@@ -719,10 +879,12 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         fmt = self.settings_class(self.source).get_export_format()
         exported = self.scene.export_with_temp(objects, fmt)
         if not exported:
-            self.logger.error('Export failed.')
+            self.logger.error("Export failed.")
             return
         filepath, meters = exported
-        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
+        properties = AssetModel.build_properties(
+            metersPerUnit=meters, upAxis=self.scene.up_axis
+        )
         asset = self.api.create_asset(
             AssetModel(files=[AssetFile(filepath=filepath, properties=properties)])
         )
@@ -731,7 +893,9 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
             return
         for file in asset.files:
             container = self.scene.create_container(asset, file)
-            self.scene.move_objects_to_container(cast(List[JbObjectT], objects), container)
+            self.scene.move_objects_to_container(
+                cast(list[JbObjectT], objects), container
+            )
             self.logger.info(
                 "Asset '%s' created with type '%s'.", asset.asset_name, file.asset_type
             )
@@ -746,10 +910,14 @@ class JbAssetExporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 # Asset import workflow shared by every Jiko Bridge DCC plugin.
 
 
-class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetImporterABC(
+    ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Base class for asset importers holding the shared import workflow."""
 
-    scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
+    scene_class: type[
+        JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+    ]
     settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
 
     def __init__(self, source: JbSourceT):
@@ -788,22 +956,24 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         """Return a confirmation message based on the current selection."""
         materials, containers = self._collect_data()
         if materials:
-            return f'Import assets for materials?\n{len(materials)} material(s) with asset info found in selection.'
+            return f"Import assets for materials?\n{len(materials)} material(s) with asset info found in selection."
         if containers:
-            return f'Import assets for asset containers?\n{len(containers)} asset container(s) found in selection.'
-        return 'Import active asset from Jiko Bridge.'
+            return f"Import assets for asset containers?\n{len(containers)} asset container(s) found in selection."
+        return "Import active asset from Jiko Bridge."
 
     def _collect_data(
         self, objects: list[JbObjectT] | None = None
     ) -> tuple[list[JbMaterialT], list[JbContainerT]]:
         if objects is None:
-            objects = cast(List[JbObjectT], self.scene.get_selection())
+            objects = cast(list[JbObjectT], self.scene.get_selection())
         return (
             self.scene.get_materials_from_objects(objects),
             self.scene.get_containers_from_objects(objects),
         )
 
-    def _collect_assets(self, objects: list[JbObjectT] | None = None) -> list[AssetModel]:
+    def _collect_assets(
+        self, objects: list[JbObjectT] | None = None
+    ) -> list[AssetModel]:
         assets: list[AssetModel] = []
         materials, containers = self._collect_data(objects)
         if materials:
@@ -843,7 +1013,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def _import_models(self, asset: AssetModel) -> None:
         """Load the model files of one asset into its container, creating it when missing."""
-        files = asset.files_of('model')
+        files = asset.files_of("model")
         if not files:
             return
         container = self.scene.get_container(asset)
@@ -854,7 +1024,9 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self.scene.create_instance(container, asset)
         self._convert_container(container)
 
-    def _import_container(self, asset: AssetModel, files: list[AssetFile]) -> JbContainerT:
+    def _import_container(
+        self, asset: AssetModel, files: list[AssetFile]
+    ) -> JbContainerT:
         """Create the container of an asset, load its files and resolve its placeholders."""
         container = self.scene.create_container(asset, files[0])
         for file in files:
@@ -866,7 +1038,7 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def _import_materials(self, asset: AssetModel) -> None:
         """Import the material files of one asset into the material of that asset."""
-        for file in asset.files_of('material'):
+        for file in asset.files_of("material"):
             self._import_material(asset, file)
 
     def _import_material(self, asset: AssetModel, file: AssetFile) -> None:
@@ -876,8 +1048,10 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 
     def _convert_container(self, container: JbContainerT) -> None:
         """Replace the placeholders of one container, importing what they ask for."""
-        objects = cast(List[JbObjectT], self.scene.walk([container]))
-        placeholders = [(obj, self.scene.get_names_from_placeholder(obj)) for obj in objects]
+        objects = cast(list[JbObjectT], self.scene.walk([container]))
+        placeholders = [
+            (obj, self.scene.get_names_from_placeholder(obj)) for obj in objects
+        ]
         for obj, names in placeholders:
             if not names:
                 continue
@@ -912,15 +1086,19 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
         self, obj: JbObjectT, container: JbContainerT, asset_model: AssetModel
     ) -> None:
         """Instance the asset a placeholder asks for, importing it when it is missing."""
-        if not asset_model.files_of('model'):
+        if not asset_model.files_of("model"):
             return
         self._import_asset(asset_model)
-        asset_container = self._containers.get(asset_model.scene_key) or self.scene.get_container(
-            asset_model
-        )
-        if asset_container is None or self.scene.is_equal_container(asset_container, container):
+        asset_container = self._containers.get(
+            asset_model.scene_key
+        ) or self.scene.get_container(asset_model)
+        if asset_container is None or self.scene.is_equal_container(
+            asset_container, container
+        ):
             return
-        self.scene.create_instance(asset_container, asset_model, parent=container, source=obj)
+        self.scene.create_instance(
+            asset_container, asset_model, parent=container, source=obj
+        )
         self.scene.remove_object(obj)
 
 
@@ -929,7 +1107,9 @@ class JbAssetImporterABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObje
 # Solo workflow shared by every Jiko Bridge DCC plugin.
 
 
-class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetSoloABC(
+    ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Base class for the solo command holding the shared solo workflow.
 
     The workflow picks the containers to isolate, keeps the history on the
@@ -937,7 +1117,9 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
     owns ``apply_solo``.
     """
 
-    scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
+    scene_class: type[
+        JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+    ]
     settings_class: type[JbSettingsABC[JbSourceT, JbContainerT]]
     history_size = 5
 
@@ -957,7 +1139,7 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
             self.scene.apply_solo(containers)
 
     def _solo_selection(self) -> list[JbContainerT]:
-        objects = cast(List[JbObjectT], self.scene.get_selection())
+        objects = cast(list[JbObjectT], self.scene.get_selection())
         combine = self.scene.get_containers_from_instances(
             objects
         ) + self.scene.get_containers_from_objects(objects)
@@ -968,7 +1150,9 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
         return self._forget(settings)
 
     def _remember(
-        self, settings: JbSettingsABC[JbSourceT, JbContainerT], containers: list[JbContainerT]
+        self,
+        settings: JbSettingsABC[JbSourceT, JbContainerT],
+        containers: list[JbContainerT],
     ) -> None:
         """Push a selection onto the history, ignoring a repeat of the newest entry."""
         entries = settings.load_solo()
@@ -976,7 +1160,9 @@ class JbAssetSoloABC(ABC, Generic[JbSourceT, JbMatrixT, JbContainerT, JbObjectT,
             return
         settings.save_solo([containers, *entries][: self.history_size])
 
-    def _forget(self, settings: JbSettingsABC[JbSourceT, JbContainerT]) -> list[JbContainerT]:
+    def _forget(
+        self, settings: JbSettingsABC[JbSourceT, JbContainerT]
+    ) -> list[JbContainerT]:
         """Drop the newest entry and return the one before it."""
         entries = settings.load_solo()
         if len(entries) < 2:
@@ -1012,14 +1198,18 @@ JbSource: TypeAlias = hou.OpNode
 JbMatrix: TypeAlias = hou.Matrix4
 JbMaterial: TypeAlias = Usd.Prim
 JbData: TypeAlias = JbContainer | JbObject | JbMaterial
-JbSceneBase: TypeAlias = JbSceneABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
+JbSceneBase: TypeAlias = JbSceneABC[
+    JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
+]
 JbAssetImporterBase: TypeAlias = JbAssetImporterABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]
 JbAssetExporterBase: TypeAlias = JbAssetExporterABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]
-JbAssetSoloBase: TypeAlias = JbAssetSoloABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
+JbAssetSoloBase: TypeAlias = JbAssetSoloABC[
+    JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
+]
 JbMaterialImporterBase: TypeAlias = JbMaterialImporterABC[JbSource, JbMaterial]
 JbSettingsBase: TypeAlias = JbSettingsABC[JbSource, JbContainer]
 
@@ -1030,8 +1220,8 @@ JbSettingsBase: TypeAlias = JbSettingsABC[JbSource, JbContainer]
 
 def report(
     logger: logging.Logger,
-    message: Optional[str] = None,
-    box: Optional[str] = None,
+    message: str | None = None,
+    box: str | None = None,
     severity: hou.EnumValue = hou.severityType.Warning,
 ) -> None:
     """Report a message: log it, show it in a message box, or both."""
@@ -1045,32 +1235,32 @@ def report(
     if message:
         logger.log(levels.get(severity, logging.WARNING), message)
     if box and hou.isUIAvailable():
-        hou.ui.displayMessage(box, title='Jiko Bridge', severity=severity)
+        hou.ui.displayMessage(box, title="Jiko Bridge", severity=severity)
 
 
 def absolute_path(value: str) -> str:
     """Expand Houdini variables and normalise slashes; empty value stays empty."""
     if not value:
-        return ''
-    return os.path.abspath(hou.text.expandString(value)).replace('\\', '/')
+        return ""
+    return os.path.abspath(hou.text.expandString(value)).replace("\\", "/")
 
 
 def source_path(path: str | None) -> str:
     """Expand a Houdini source path and normalise its separators."""
-    return absolute_path(path or '')
+    return absolute_path(path or "")
 
 
 # --- jiko_bridge_houdini.jb_settings ---
 
 # Plugin settings of the current hip, saved with the scene file.
 
-SESSION_KEY = 'jiko_bridge'
-DEFAULT_CACHE_PATH = '$HIP/cache/jiko-bridge'
+SESSION_KEY = "jiko_bridge"
+DEFAULT_CACHE_PATH = "$HIP/cache/jiko-bridge"
 DEFAULTS = {
-    'export_format': 'fbx',
-    'import_with_materials': False,
-    'convert_space': True,
-    'override': False,
+    "export_format": "fbx",
+    "import_with_materials": False,
+    "convert_space": True,
+    "override": False,
 }
 
 
@@ -1078,7 +1268,7 @@ class JbSettings(JbSettingsBase):
     """Jiko Bridge settings of the current hip, edited from the settings dialog."""
 
     def __init__(self, _source: JbSource | None = None):
-        self.logger = get_logger('jiko_bridge_houdini.jb_settings')
+        self.logger = get_logger("jiko_bridge_houdini.jb_settings")
 
     @property
     def values(self) -> dict:
@@ -1091,8 +1281,16 @@ class JbSettings(JbSettingsBase):
 
     def get(self, key: str):
         """One setting, its default when the hip does not store it."""
-        if key == 'cache_path':
-            return self.values.get(key) or hou.getenv('JIKO_BRIDGE_CACHE') or DEFAULT_CACHE_PATH
+        if key == "cache_path":
+<<<<<<< Updated upstream
+            return (
+                self.values.get(key)
+                or hou.getenv("JIKO_BRIDGE_CACHE")
+                or DEFAULT_CACHE_PATH
+            )
+=======
+            return self.values.get(key) or hou.getenv("JIKO_BRIDGE_CACHE") or DEFAULT_CACHE_PATH
+>>>>>>> Stashed changes
         return self.values.get(key, DEFAULTS[key])
 
     def set(self, key: str, value) -> None:
@@ -1102,7 +1300,7 @@ class JbSettings(JbSettingsBase):
     @property
     def cache_path(self) -> str:
         """Root of the asset cache of this hip, with Houdini variables expanded."""
-        return absolute_path(str(self.get('cache_path')))
+        return absolute_path(str(self.get("cache_path")))
 
     def reset(self) -> None:
         """Drop every stored setting, so that the defaults apply again."""
@@ -1110,44 +1308,44 @@ class JbSettings(JbSettingsBase):
 
     def get_export_format(self) -> str:
         """Return the configured export format, defaulting to FBX."""
-        return str(self.get('export_format'))
+        return str(self.get("export_format"))
 
     def set_export_format(self, value: str) -> None:
         """Store the export format."""
-        self.set('export_format', value)
+        self.set("export_format", value)
 
     def get_import_with_materials(self) -> bool:
         """Whether geometry import also imports materials, disabled by default."""
-        return bool(self.get('import_with_materials'))
+        return bool(self.get("import_with_materials"))
 
     def set_import_with_materials(self, enabled: bool) -> None:
         """Store the material import toggle."""
-        self.set('import_with_materials', bool(enabled))
+        self.set("import_with_materials", bool(enabled))
 
     def get_convert_space(self) -> bool:
         """Whether imported files are converted to metres, enabled by default."""
-        return bool(self.get('convert_space'))
+        return bool(self.get("convert_space"))
 
     def set_convert_space(self, enabled: bool) -> None:
         """Store the conversion toggle."""
-        self.set('convert_space', bool(enabled))
+        self.set("convert_space", bool(enabled))
 
     def get_override(self) -> bool:
         """Whether cached assets are rebuilt from the bridge on every import."""
-        return bool(self.get('override'))
+        return bool(self.get("override"))
 
     def set_override(self, enabled: bool) -> None:
         """Store the override toggle."""
-        self.set('override', bool(enabled))
+        self.set("override", bool(enabled))
 
     def load_solo(self) -> list[list]:
         """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbSettings.load_solo is not implemented.')
+        self.logger.warning("Houdini JbSettings.load_solo is not implemented.")
         return []
 
     def save_solo(self, _entries) -> None:
         """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbSettings.save_solo is not implemented.')
+        self.logger.warning("Houdini JbSettings.save_solo is not implemented.")
 
 
 # --- jiko_bridge_houdini.materials.jb_base_node_material ---
@@ -1162,11 +1360,13 @@ class JbBaseNodeMaterial:
         self._mat = UsdShade.Material()
 
     def _wire_channel(self, channel: str, path: str) -> None:
-        method = getattr(self, f'_wire_{channel}', None)
+        method = getattr(self, f"_wire_{channel}", None)
         if method is not None:
             method(path)
 
-    def apply_channel(self, material: UsdShade.Material, channel: str, path: str) -> None:
+    def apply_channel(
+        self, material: UsdShade.Material, channel: str, path: str
+    ) -> None:
         """Add or update a texture channel in the material's USD stage."""
         self._mat = material
         self._wire_channel(channel, path)
@@ -1179,7 +1379,7 @@ class JbBaseNodeMaterial:
             self._mat.GetPrim().GetStage(), self._mat.GetPath().AppendChild(name)
         )
         shader.CreateIdAttr(identifier)
-        shader.CreateOutput('out', output_type)
+        shader.CreateOutput("out", output_type)
         return shader
 
 
@@ -1194,151 +1394,231 @@ class JbStandardNodeMaterial(JbBaseNodeMaterial):
     @property
     def _bsdf(self) -> UsdShade.Shader:
         bsdf = self._make_shader(
-            'standard_surface', 'ND_standard_surface_surfaceshader', Sdf.ValueTypeNames.Token
+<<<<<<< Updated upstream
+            "standard_surface",
+            "ND_standard_surface_surfaceshader",
+            Sdf.ValueTypeNames.Token,
+=======
+            "standard_surface", "ND_standard_surface_surfaceshader", Sdf.ValueTypeNames.Token
+>>>>>>> Stashed changes
         )
-        self._mat.CreateSurfaceOutput('mtlx').ConnectToSource(bsdf.GetOutput('out'))
+        self._mat.CreateSurfaceOutput("mtlx").ConnectToSource(bsdf.GetOutput("out"))
         return bsdf
 
     def _make_texture_node(
-        self, channel: str, path: str, color_space: str = 'srgb_texture'
+        self, channel: str, path: str, color_space: str = "srgb_texture"
     ) -> UsdShade.Shader:
-        if channel == 'normal':
-            data_type, usd_type = ('vector3', Sdf.ValueTypeNames.Vector3f)
-        elif channel in ('basecolor', 'emissive', 'opacity'):
-            data_type, usd_type = ('color3', Sdf.ValueTypeNames.Color3f)
+        if channel == "normal":
+            data_type, usd_type = ("vector3", Sdf.ValueTypeNames.Vector3f)
+        elif channel in ("basecolor", "emissive", "opacity"):
+            data_type, usd_type = ("color3", Sdf.ValueTypeNames.Color3f)
         else:
-            data_type, usd_type = ('float', Sdf.ValueTypeNames.Float)
-        texture = self._make_shader(channel, f'ND_image_{data_type}', usd_type)
-        filename = texture.CreateInput('file', Sdf.ValueTypeNames.Asset)
+            data_type, usd_type = ("float", Sdf.ValueTypeNames.Float)
+        texture = self._make_shader(channel, f"ND_image_{data_type}", usd_type)
+        filename = texture.CreateInput("file", Sdf.ValueTypeNames.Asset)
         filename.Set(Sdf.AssetPath(path))
         filename.GetAttr().SetColorSpace(color_space)
-        texcoord = self._make_shader('texcoord', 'ND_texcoord_vector2', Sdf.ValueTypeNames.Float2)
-        texcoord.CreateInput('index', Sdf.ValueTypeNames.Int).Set(0)
-        texture.CreateInput('texcoord', Sdf.ValueTypeNames.Float2).ConnectToSource(
-            texcoord.GetOutput('out')
+<<<<<<< Updated upstream
+        texcoord = self._make_shader(
+            "texcoord", "ND_texcoord_vector2", Sdf.ValueTypeNames.Float2
+        )
+=======
+        texcoord = self._make_shader("texcoord", "ND_texcoord_vector2", Sdf.ValueTypeNames.Float2)
+>>>>>>> Stashed changes
+        texcoord.CreateInput("index", Sdf.ValueTypeNames.Int).Set(0)
+        texture.CreateInput("texcoord", Sdf.ValueTypeNames.Float2).ConnectToSource(
+            texcoord.GetOutput("out")
         )
         return texture
 
     def _wire_basecolor(self, path: str) -> None:
-        texture = self._make_texture_node('basecolor', path)
-        self._bsdf.CreateInput('base_color', Sdf.ValueTypeNames.Color3f).ConnectToSource(
-            texture.GetOutput('out')
+        texture = self._make_texture_node("basecolor", path)
+<<<<<<< Updated upstream
+        self._bsdf.CreateInput(
+            "base_color", Sdf.ValueTypeNames.Color3f
+        ).ConnectToSource(texture.GetOutput("out"))
+=======
+        self._bsdf.CreateInput("base_color", Sdf.ValueTypeNames.Color3f).ConnectToSource(
+            texture.GetOutput("out")
         )
+>>>>>>> Stashed changes
         self._connect_ao()
 
     def _wire_metallic(self, path: str) -> None:
-        texture = self._make_texture_node('metallic', path, 'raw')
-        self._bsdf.CreateInput('metalness', Sdf.ValueTypeNames.Float).ConnectToSource(
-            texture.GetOutput('out')
+        texture = self._make_texture_node("metallic", path, "raw")
+        self._bsdf.CreateInput("metalness", Sdf.ValueTypeNames.Float).ConnectToSource(
+            texture.GetOutput("out")
         )
 
     def _wire_roughness(self, path: str) -> None:
-        texture = self._make_texture_node('roughness', path, 'raw')
-        self._bsdf.CreateInput('specular_roughness', Sdf.ValueTypeNames.Float).ConnectToSource(
-            texture.GetOutput('out')
+        texture = self._make_texture_node("roughness", path, "raw")
+<<<<<<< Updated upstream
+        self._bsdf.CreateInput(
+            "specular_roughness", Sdf.ValueTypeNames.Float
+        ).ConnectToSource(texture.GetOutput("out"))
+
+    def _wire_normal(self, path: str) -> None:
+        texture = self._make_texture_node("normal", path, "raw")
+        normal = self._make_shader(
+            "normal_map", "ND_normalmap", Sdf.ValueTypeNames.Vector3f
+        )
+        normal.CreateInput("in", Sdf.ValueTypeNames.Vector3f).ConnectToSource(
+            texture.GetOutput("out")
+        )
+=======
+        self._bsdf.CreateInput("specular_roughness", Sdf.ValueTypeNames.Float).ConnectToSource(
+            texture.GetOutput("out")
         )
 
     def _wire_normal(self, path: str) -> None:
-        texture = self._make_texture_node('normal', path, 'raw')
-        normal = self._make_shader('normal_map', 'ND_normalmap', Sdf.ValueTypeNames.Vector3f)
-        normal.CreateInput('in', Sdf.ValueTypeNames.Vector3f).ConnectToSource(
-            texture.GetOutput('out')
+        texture = self._make_texture_node("normal", path, "raw")
+        normal = self._make_shader("normal_map", "ND_normalmap", Sdf.ValueTypeNames.Vector3f)
+        normal.CreateInput("in", Sdf.ValueTypeNames.Vector3f).ConnectToSource(
+            texture.GetOutput("out")
         )
-        self._bsdf.CreateInput('normal', Sdf.ValueTypeNames.Vector3f).ConnectToSource(
-            normal.GetOutput('out')
+>>>>>>> Stashed changes
+        self._bsdf.CreateInput("normal", Sdf.ValueTypeNames.Vector3f).ConnectToSource(
+            normal.GetOutput("out")
         )
 
     def _wire_emissive(self, path: str) -> None:
-        texture = self._make_texture_node('emissive', path)
+        texture = self._make_texture_node("emissive", path)
         bsdf = self._bsdf
-        bsdf.CreateInput('emission', Sdf.ValueTypeNames.Float).Set(1.0)
-        bsdf.CreateInput('emission_color', Sdf.ValueTypeNames.Color3f).ConnectToSource(
-            texture.GetOutput('out')
+        bsdf.CreateInput("emission", Sdf.ValueTypeNames.Float).Set(1.0)
+        bsdf.CreateInput("emission_color", Sdf.ValueTypeNames.Color3f).ConnectToSource(
+            texture.GetOutput("out")
         )
 
     def _wire_opacity(self, path: str) -> None:
-        texture = self._make_texture_node('opacity', path, 'raw')
-        self._bsdf.CreateInput('opacity', Sdf.ValueTypeNames.Color3f).ConnectToSource(
-            texture.GetOutput('out')
+        texture = self._make_texture_node("opacity", path, "raw")
+        self._bsdf.CreateInput("opacity", Sdf.ValueTypeNames.Color3f).ConnectToSource(
+            texture.GetOutput("out")
         )
 
     def _wire_height(self, path: str) -> None:
-        texture = self._make_texture_node('height', path, 'raw')
-        offset = self._make_shader('height_offset', 'ND_subtract_float', Sdf.ValueTypeNames.Float)
-        offset.CreateInput('in1', Sdf.ValueTypeNames.Float).ConnectToSource(
-            texture.GetOutput('out')
+        texture = self._make_texture_node("height", path, "raw")
+<<<<<<< Updated upstream
+        offset = self._make_shader(
+            "height_offset", "ND_subtract_float", Sdf.ValueTypeNames.Float
         )
-        offset.CreateInput('in2', Sdf.ValueTypeNames.Float).Set(0.5)
+        offset.CreateInput("in1", Sdf.ValueTypeNames.Float).ConnectToSource(
+            texture.GetOutput("out")
+        )
+=======
+        offset = self._make_shader("height_offset", "ND_subtract_float", Sdf.ValueTypeNames.Float)
+        offset.CreateInput("in1", Sdf.ValueTypeNames.Float).ConnectToSource(
+            texture.GetOutput("out")
+        )
+>>>>>>> Stashed changes
+        offset.CreateInput("in2", Sdf.ValueTypeNames.Float).Set(0.5)
         displacement = self._make_shader(
-            'displacement', 'ND_displacement_float', Sdf.ValueTypeNames.Token
+            "displacement", "ND_displacement_float", Sdf.ValueTypeNames.Token
         )
-        displacement.CreateInput('displacement', Sdf.ValueTypeNames.Float).ConnectToSource(
-            offset.GetOutput('out')
+<<<<<<< Updated upstream
+        displacement.CreateInput(
+            "displacement", Sdf.ValueTypeNames.Float
+        ).ConnectToSource(offset.GetOutput("out"))
+        self._mat.CreateDisplacementOutput("mtlx").ConnectToSource(
+            displacement.GetOutput("out")
         )
-        self._mat.CreateDisplacementOutput('mtlx').ConnectToSource(displacement.GetOutput('out'))
-        self._mat.CreateSurfaceOutput('mtlx').ConnectToSource(self._bsdf.GetOutput('out'))
+        self._mat.CreateSurfaceOutput("mtlx").ConnectToSource(
+            self._bsdf.GetOutput("out")
+        )
+=======
+        displacement.CreateInput("displacement", Sdf.ValueTypeNames.Float).ConnectToSource(
+            offset.GetOutput("out")
+        )
+        self._mat.CreateDisplacementOutput("mtlx").ConnectToSource(displacement.GetOutput("out"))
+        self._mat.CreateSurfaceOutput("mtlx").ConnectToSource(self._bsdf.GetOutput("out"))
+>>>>>>> Stashed changes
 
     def _wire_ao(self, path: str) -> None:
-        self._make_texture_node('ao', path, 'raw')
+        self._make_texture_node("ao", path, "raw")
         self._connect_ao()
 
     def _connect_ao(self) -> None:
         """Multiply base color by AO regardless of the order the files arrive in."""
         stage = self._mat.GetPrim().GetStage()
-        ao = UsdShade.Shader.Get(stage, self._mat.GetPath().AppendChild('ao'))
+        ao = UsdShade.Shader.Get(stage, self._mat.GetPath().AppendChild("ao"))
         if not ao:
             return
-        base = UsdShade.Shader.Get(stage, self._mat.GetPath().AppendChild('basecolor'))
-        multiply = self._make_shader('ao_mix', 'ND_multiply_color3FA', Sdf.ValueTypeNames.Color3f)
-        color = multiply.CreateInput('in1', Sdf.ValueTypeNames.Color3f)
+        base = UsdShade.Shader.Get(stage, self._mat.GetPath().AppendChild("basecolor"))
+<<<<<<< Updated upstream
+        multiply = self._make_shader(
+            "ao_mix", "ND_multiply_color3FA", Sdf.ValueTypeNames.Color3f
+        )
+=======
+        multiply = self._make_shader("ao_mix", "ND_multiply_color3FA", Sdf.ValueTypeNames.Color3f)
+>>>>>>> Stashed changes
+        color = multiply.CreateInput("in1", Sdf.ValueTypeNames.Color3f)
         if base:
-            color.ConnectToSource(base.GetOutput('out'))
+            color.ConnectToSource(base.GetOutput("out"))
         else:
             color.Set(Gf.Vec3f(0.8))
-        multiply.CreateInput('in2', Sdf.ValueTypeNames.Float).ConnectToSource(ao.GetOutput('out'))
-        self._bsdf.CreateInput('base_color', Sdf.ValueTypeNames.Color3f).ConnectToSource(
-            multiply.GetOutput('out')
+<<<<<<< Updated upstream
+        multiply.CreateInput("in2", Sdf.ValueTypeNames.Float).ConnectToSource(
+            ao.GetOutput("out")
+=======
+        multiply.CreateInput("in2", Sdf.ValueTypeNames.Float).ConnectToSource(ao.GetOutput("out"))
+        self._bsdf.CreateInput("base_color", Sdf.ValueTypeNames.Color3f).ConnectToSource(
+            multiply.GetOutput("out")
+>>>>>>> Stashed changes
         )
+        self._bsdf.CreateInput(
+            "base_color", Sdf.ValueTypeNames.Color3f
+        ).ConnectToSource(multiply.GetOutput("out"))
 
 
 # --- jiko_bridge_houdini.materials.jb_material_importer ---
 
 # Import texture channels into a per-asset MaterialX USD layer.
 
-material_import_logger = get_logger('jiko_bridge_houdini.materials.jb_material_importer')
+<<<<<<< Updated upstream
+material_import_logger = get_logger(
+    "jiko_bridge_houdini.materials.jb_material_importer"
+)
+=======
+material_import_logger = get_logger("jiko_bridge_houdini.materials.jb_material_importer")
+>>>>>>> Stashed changes
 
 
 class JbMaterialImporter(JbMaterialImporterBase):
     """Use USD shader prims instead of constructing a Houdini node network."""
 
-    def __init__(self, source: 'JbSource', scene: 'JbSceneBase'):
+    def __init__(self, source: "JbSource", scene: "JbSceneBase"):
         self.source = source
         self.scene = scene
         self._standard = JbStandardNodeMaterial()
 
-    def get_material_name(self, material: 'JbMaterial') -> 'str | None':
+    def get_material_name(self, material: "JbMaterial") -> "str | None":
         """The prim name of the material, which is its identity on the stage."""
         if not material:
             return None
         return material.GetName()
 
-    def set_material_name(self, material: 'JbMaterial', name: 'str') -> 'None':
+    def set_material_name(self, material: "JbMaterial", name: "str") -> "None":
         """Name the material placeholder after the asset it resolved to."""
         if material:
             self.scene.rename_prim(material, Tf.MakeValidIdentifier(name))
 
-    def import_material(self, asset: 'AssetModel', file: 'AssetFile') -> 'JbMaterial | None':
+<<<<<<< Updated upstream
+    def import_material(
+        self, asset: "AssetModel", file: "AssetFile"
+    ) -> "JbMaterial | None":
+=======
+    def import_material(self, asset: "AssetModel", file: "AssetFile") -> "JbMaterial | None":
+>>>>>>> Stashed changes
         """Add one texture channel and save it in mtl.usd next to the asset layer."""
         if not file.asset_type or not file.filepath:
-            material_import_logger.error('Material file is missing type or path')
+            material_import_logger.error("Material file is missing type or path")
             return None
         channel = file.asset_type.lower()
-        if not callable(getattr(self._standard, f'_wire_{channel}', None)):
-            material_import_logger.warning('Unsupported material channel: %s', channel)
+        if not callable(getattr(self._standard, f"_wire_{channel}", None)):
+            material_import_logger.warning("Unsupported material channel: %s", channel)
             return None
-        with self.scene.layer_source(asset, 'mtl.usd') as stage:
+        with self.scene.layer_source(asset, "mtl.usd") as stage:
             name = asset.scene_key
-            scope = stage.GetDefaultPrim().GetPath().AppendChild('materials')
+            scope = stage.GetDefaultPrim().GetPath().AppendChild("materials")
             UsdGeom.Scope.Define(stage, scope)
             material = UsdShade.Material.Define(
                 stage, scope.AppendChild(Tf.MakeValidIdentifier(name))
@@ -1352,24 +1632,26 @@ class JbMaterialImporter(JbMaterialImporterBase):
 
 def node_assets(node: hou.OpNode) -> list[AssetModel]:
     """Every asset entry of the node, in parameter order."""
-    count = node.parm('num_assets')
+    count = node.parm("num_assets")
     entries = count.multiParmInstancesAsData() if count is not None else []
-    return [asset for asset in map(_asset, entries) if asset.pack_name and asset.asset_name]
+    return [
+        asset for asset in map(_asset, entries) if asset.pack_name and asset.asset_name
+    ]
 
 
 def _asset(entry: dict[str, Any]) -> AssetModel:
     """Asset one entry of the asset list describes."""
     return AssetModel(
-        vault_name=entry.get('vault_name#') or None,
-        pack_name=entry.get('pack_name#') or None,
-        asset_name=entry.get('asset_name#') or None,
+        vault_name=entry.get("vault_name#") or None,
+        pack_name=entry.get("pack_name#") or None,
+        asset_name=entry.get("asset_name#") or None,
         files=[
             AssetFile(
-                filepath=item.get('filepath#_#') or None,
-                asset_type=item.get('asset_type#_#') or None,
-                bridge_type=item.get('bridge_type#_#') or None,
+                filepath=item.get("filepath#_#") or None,
+                asset_type=item.get("asset_type#_#") or None,
+                bridge_type=item.get("bridge_type#_#") or None,
             )
-            for item in entry.get('num_files#', [])
+            for item in entry.get("num_files#", [])
         ],
     )
 
@@ -1377,43 +1659,55 @@ def _asset(entry: dict[str, Any]) -> AssetModel:
 def _asset_data(asset: AssetModel) -> dict[str, Any]:
     """Entry of the asset list that stores an asset."""
     return {
-        'vault_name#': asset.vault_name or '',
-        'pack_name#': asset.pack_name or '',
-        'asset_name#': asset.asset_name or '',
-        'num_files#': [
+        "vault_name#": asset.vault_name or "",
+        "pack_name#": asset.pack_name or "",
+        "asset_name#": asset.asset_name or "",
+        "num_files#": [
             {
-                'filepath#_#': file.filepath or '',
-                'asset_type#_#': file.asset_type or '',
-                'bridge_type#_#': file.bridge_type or '',
+                "filepath#_#": file.filepath or "",
+                "asset_type#_#": file.asset_type or "",
+                "bridge_type#_#": file.bridge_type or "",
             }
             for file in asset.files
         ],
     }
 
 
-def asset_cache_file(node: hou.OpNode, asset: AssetModel) -> Optional[str]:
+def asset_cache_file(node: hou.OpNode, asset: AssetModel) -> str | None:
     """Cache layer path of an asset, derived from the asset and the cache root."""
     if not (asset.pack_name and asset.asset_name):
         return None
-    root = node.parm('cache_path')
-    base = absolute_path(root.evalAsString()) if root is not None else ''
+    root = node.parm("cache_path")
+    base = absolute_path(root.evalAsString()) if root is not None else ""
     if not base:
         return None
     name = asset.scene_key
-    return '/'.join(
+    return "/".join(
+<<<<<<< Updated upstream
+        
+            part
+            for part in (
+                base.rstrip("/"),
+                asset.vault_name,
+                name,
+                "usd",
+                f"{asset.asset_name}.usd",
+            )
+=======
         (
             part
-            for part in (base.rstrip('/'), asset.vault_name, name, 'usd', f'{asset.asset_name}.usd')
+            for part in (base.rstrip("/"), asset.vault_name, name, "usd", f"{asset.asset_name}.usd")
+>>>>>>> Stashed changes
             if part
-        )
+        
     )
 
 
 def add_asset(node: hou.OpNode, asset: AssetModel) -> None:
     """Add the asset the Bridge returned to the asset list of the node."""
-    count = node.parm('num_assets')
+    count = node.parm("num_assets")
     if count is None:
-        raise hou.NodeError('The asset parameter is missing. Rebuild the HDA.')
+        raise hou.NodeError("The asset parameter is missing. Rebuild the HDA.")
     assets = [*node_assets(node), asset]
     count.setMultiParmInstancesFromData([_asset_data(item) for item in assets])
 
@@ -1457,7 +1751,7 @@ class JbSceneObjects(JbSceneBase):
         """Write every layer of one container that changed."""
         for layer in container.GetLayerStack():
             if layer.dirty and (not layer.Save()):
-                raise hou.NodeError(f'Cannot save asset layer: {layer.identifier}')
+                raise hou.NodeError(f"Cannot save asset layer: {layer.identifier}")
 
     @staticmethod
     def _set_layer_metrics(layer: Sdf.Layer) -> None:
@@ -1478,11 +1772,15 @@ class JbSceneObjects(JbSceneBase):
             reference = os.path.relpath(source_file, directory)
         except ValueError:
             reference = source_file
-        prim.GetReferences().AddReference(reference.replace('\\', '/'), source_path)
+        prim.GetReferences().AddReference(reference.replace("\\", "/"), source_path)
 
-    def set_container_visibility(self, container: JbContainer, visible: bool | None) -> None:
+    def set_container_visibility(
+        self, container: JbContainer, visible: bool | None
+    ) -> None:
         """Show, hide or release one container in its own layer."""
-        imageable = UsdGeom.Imageable(container.OverridePrim(self.container_root(container)))
+        imageable = UsdGeom.Imageable(
+            container.OverridePrim(self.container_root(container))
+        )
         attribute = imageable.GetVisibilityAttr()
         if visible is None:
             attribute.Clear()
@@ -1496,7 +1794,9 @@ class JbSceneObjects(JbSceneBase):
         containers: list[JbData] = []
         for asset in node_assets(self.node):
             container = self.get_container(asset)
-            containers.append(container if container is not None else self.create_container(asset))
+            containers.append(
+                container if container is not None else self.create_container(asset)
+            )
         return containers
 
     def walk(self, root) -> list[JbData]:
@@ -1520,7 +1820,7 @@ class JbSceneObjects(JbSceneBase):
     @staticmethod
     def geometry_path(root: str) -> str:
         """Where the geometry of an asset lives inside its container."""
-        return f'{root}/geometry'
+        return f"{root}/geometry"
 
     def release_instance(self, obj) -> None:
         """De-instance every instanceable ancestor of a prim, so that it can be edited."""
@@ -1548,29 +1848,39 @@ class JbSceneObjects(JbSceneBase):
         edit = Sdf.BatchNamespaceEdit()
         edit.Add(path, path.GetParentPath().AppendChild(name))
         if not prim.GetStage().GetRootLayer().Apply(edit):
-            raise hou.NodeError(f'Cannot rename the placeholder: {path}')
+            raise hou.NodeError(f"Cannot rename the placeholder: {path}")
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
         """Read the material placeholders the containers of the given objects hold."""
         materials: list[JbMaterial] = []
         for container in self.get_containers_from_objects(objects):
             root = self.container_root(container)
-            scope = container.GetPrimAtPath(f'{root}/materials')
+            scope = container.GetPrimAtPath(f"{root}/materials")
             if not scope:
                 continue
             materials.extend(
-                (prim for prim in scope.GetChildren() if prim.HasRelationship('jikoBindingTargets'))
+<<<<<<< Updated upstream
+                
+                    prim
+                    for prim in scope.GetChildren()
+                    if prim.HasRelationship("jikoBindingTargets")
+                
+=======
+                (prim for prim in scope.GetChildren() if prim.HasRelationship("jikoBindingTargets"))
+>>>>>>> Stashed changes
             )
         return materials
 
     @staticmethod
     def _subsets(obj: Usd.Prim) -> list[Usd.Prim]:
         """The material subsets of one mesh, in the order they were authored."""
-        return [child for child in obj.GetChildren() if child.IsA('GeomSubset')]
+        return [child for child in obj.GetChildren() if child.IsA("GeomSubset")]
 
-    def move_objects_to_container(self, _objects: list[JbObject], _container: JbContainer) -> None:
+    def move_objects_to_container(
+        self, _objects: list[JbObject], _container: JbContainer
+    ) -> None:
         """Houdini places its objects by prim path instead of re-parenting them."""
-        self.logger.warning('Houdini object move is not implemented.')
+        self.logger.warning("Houdini object move is not implemented.")
 
     def get_depth(self, _obj: JbData) -> int:
         """Every prim of a layer is authored in order, so there is no depth to sort by."""
@@ -1595,13 +1905,17 @@ class JbSceneContainer(JbSceneObjects):
         fields = asset.to_dict()
         asset_type = file.asset_type if file is not None else asset.active_type
         if asset_type:
-            fields['assetType'] = asset_type
+            fields["assetType"] = asset_type
         prim = self._ensure_prim(container, self.container_root(container))
-        values = {key: str(fields[key]) for key in AssetModel.asset_fields if fields.get(key)}
+        values = {
+            key: str(fields[key]) for key in AssetModel.asset_fields if fields.get(key)
+        }
         if values:
-            Usd.ModelAPI(prim).SetKind('component')
+            Usd.ModelAPI(prim).SetKind("component")
         for key in AssetModel.asset_fields:
-            attribute = prim.CreateAttribute(key, Sdf.ValueTypeNames.String, custom=True)
+            attribute = prim.CreateAttribute(
+                key, Sdf.ValueTypeNames.String, custom=True
+            )
             if key in values:
                 attribute.Set(values[key])
 
@@ -1628,7 +1942,7 @@ class JbSceneContainer(JbSceneObjects):
     def create_container(self, asset, file=None) -> JbContainer:
         path = asset_cache_file(self.node, asset)
         if not path:
-            raise hou.NodeError(f'The asset has no cache file: {asset.asset_name!r}')
+            raise hou.NodeError(f"The asset has no cache file: {asset.asset_name!r}")
         container = self._containers.get(asset)
         if container is None:
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1640,14 +1954,14 @@ class JbSceneContainer(JbSceneObjects):
                     else Sdf.Layer.CreateNew(path)
                 )
             if layer is None:
-                raise hou.NodeError(f'Cannot open asset layer: {path}')
+                raise hou.NodeError(f"Cannot open asset layer: {path}")
             if self.settings.get_override() or not layer.rootPrims:
                 layer.Clear()
                 self._set_layer_metrics(layer)
             container = Usd.Stage.Open(layer)
             self._containers[asset] = container
         prim = self._ensure_prim(
-            container, f'/{Tf.MakeValidIdentifier(self.container_name(asset))}'
+            container, f"/{Tf.MakeValidIdentifier(self.container_name(asset))}"
         )
         if container.GetDefaultPrim() != prim:
             container.SetDefaultPrim(prim)
@@ -1664,10 +1978,10 @@ class JbSceneContainer(JbSceneObjects):
                 if value:
                     fields[key] = str(value)
         return AssetModel.from_container_fields(
-            fields.get('packName'),
-            fields.get('assetName'),
-            fields.get('assetType'),
-            fields.get('vaultName'),
+            fields.get("packName"),
+            fields.get("assetName"),
+            fields.get("assetType"),
+            fields.get("vaultName"),
         )
 
     def copy_asset_data(self, src, dst) -> None:
@@ -1693,7 +2007,7 @@ class JbSceneContainer(JbSceneObjects):
             stage = obj.GetStage()
             if stage is None:
                 continue
-            references = obj.GetMetadata('references')
+            references = obj.GetMetadata("references")
             if references is None:
                 continue
             for reference in references.GetAppliedItems():
@@ -1724,7 +2038,7 @@ class JbSceneContainer(JbSceneObjects):
     def _has_models(self, container: JbContainer) -> bool:
         """Whether this container already holds geometry or cameras of any model."""
         root = self.container_root(container)
-        for path in (self.geometry_path(root), f'{root}/cameras'):
+        for path in (self.geometry_path(root), f"{root}/cameras"):
             prim = container.GetPrimAtPath(path)
             if prim and prim.GetChildren():
                 return True
@@ -1733,11 +2047,11 @@ class JbSceneContainer(JbSceneObjects):
     def bind_materials(self, container: JbContainer) -> None:
         """Bind every material placeholder of one container to what it names."""
         root = self.container_root(container)
-        scope = container.GetPrimAtPath(f'{root}/materials')
+        scope = container.GetPrimAtPath(f"{root}/materials")
         if not scope:
             return
         for socket in scope.GetChildren():
-            if not socket.HasRelationship('jikoBindingTargets'):
+            if not socket.HasRelationship("jikoBindingTargets"):
                 continue
             provider = next(
                 (
@@ -1750,14 +2064,14 @@ class JbSceneContainer(JbSceneObjects):
             if provider is None:
                 continue
             source_file = os.path.join(
-                os.path.dirname(provider.GetRootLayer().identifier), 'mtl.usd'
-            ).replace('\\', '/')
+                os.path.dirname(provider.GetRootLayer().identifier), "mtl.usd"
+            ).replace("\\", "/")
             if not os.path.isfile(source_file):
                 continue
-            prim_path = f'{self.container_root(provider)}/materials/{socket.GetName()}'
+            prim_path = f"{self.container_root(provider)}/materials/{socket.GetName()}"
             material = UsdShade.Material.Define(container, socket.GetPath())
             self.reference(socket, source_file, prim_path)
-            for target in socket.GetRelationship('jikoBindingTargets').GetTargets():
+            for target in socket.GetRelationship("jikoBindingTargets").GetTargets():
                 prim = container.GetPrimAtPath(target)
                 if prim:
                     UsdShade.MaterialBindingAPI.Apply(prim).Bind(material)
@@ -1771,15 +2085,15 @@ class JbSceneInstance(JbSceneContainer):
 
     def instances_path(self, root: str) -> str:
         """Where a container keeps the instances of its placeholders."""
-        return f'{root}/instances'
+        return f"{root}/instances"
 
     def instance_path(self, root: str, name: str) -> str:
         """Where one instance prim lives inside a container."""
-        return f'{self.instances_path(root)}/{name}'
+        return f"{self.instances_path(root)}/{name}"
 
     def placeholder_transform(self, prim: Usd.Prim, time: Usd.TimeCode) -> list[float]:
         """Placement of a placeholder: its transform matrix, else its local xform."""
-        attribute = prim.GetAttribute('primvars:jiko_transform')
+        attribute = prim.GetAttribute("primvars:jiko_transform")
         value = attribute.Get(time) if attribute else None
         if value is not None:
             rows = value if isinstance(value, Gf.Matrix4d) else (value,)
@@ -1791,7 +2105,7 @@ class JbSceneInstance(JbSceneContainer):
 
     def get_names_from_placeholder(self, obj) -> list[str]:
         """The asset names a placeholder asks for; a container asks for nothing."""
-        if not isinstance(obj, Usd.Prim) or not obj.IsA('Mesh'):
+        if not isinstance(obj, Usd.Prim) or not obj.IsA("Mesh"):
             return []
         time = Usd.TimeCode.Default()
         points = UsdGeom.Mesh(obj).GetPointsAttr().Get(time)
@@ -1800,17 +2114,19 @@ class JbSceneInstance(JbSceneContainer):
         names: list[str] = []
 
         def add(value: str) -> None:
-            name = value.rsplit('/', 1)[-1]
+            name = value.rsplit("/", 1)[-1]
             if name and name not in names:
                 names.append(name)
 
-        marker = obj.GetAttribute('primvars:jiko_placeholder')
+        marker = obj.GetAttribute("primvars:jiko_placeholder")
         if marker:
-            add(str(marker.Get(time) or ''))
+            add(str(marker.Get(time) or ""))
         add(obj.GetName())
         return names
 
-    def create_instance(self, container, asset, parent=None, source=None) -> Optional[JbObject]:
+    def create_instance(
+        self, container, asset, parent=None, source=None
+    ) -> JbObject | None:
         """An instance of an asset container, authored at once into its parent."""
         if parent is None or not source:
             return None
@@ -1818,7 +2134,9 @@ class JbSceneInstance(JbSceneContainer):
         location = str(source.GetPath())[len(self.geometry_path(root)) :]
         prim_name = self.instance_name(asset, location)
         UsdGeom.Scope.Define(parent, self.instances_path(root))
-        instance = UsdGeom.Xform.Define(parent, self.instance_path(root, prim_name)).GetPrim()
+        instance = UsdGeom.Xform.Define(
+            parent, self.instance_path(root, prim_name)
+        ).GetPrim()
         instance.SetInstanceable(True)
         matrix = self.placeholder_transform(source, Usd.TimeCode.Default())
         UsdGeom.Xformable(instance).MakeMatrixXform().Set(Gf.Matrix4d(*matrix))
@@ -1829,11 +2147,11 @@ class JbSceneInstance(JbSceneContainer):
 
     def replace_instances_with_placeholders(self, objects, source):
         """Houdini has no placeholder authoring in this direction yet."""
-        self.logger.warning('Houdini placeholder export is not implemented.')
+        self.logger.warning("Houdini placeholder export is not implemented.")
 
     def create_placeholder(self, asset_model, transform, source):
         """Houdini has no placeholder authoring in this direction yet."""
-        self.logger.warning('Houdini placeholder export is not implemented.')
+        self.logger.warning("Houdini placeholder export is not implemented.")
 
 
 # --- jiko_bridge_houdini.scene.jb_scene_temp ---
@@ -1844,35 +2162,43 @@ class JbSceneInstance(JbSceneContainer):
 class JbSceneTemp(JbSceneInstance):
     """Houdini implementation of temp operations."""
 
-    _temp: Optional[Usd.Stage]
-    _temp_layer: Optional[str]
-    _cameras: Optional[Usd.Stage]
+    _temp: Usd.Stage | None
+    _temp_layer: str | None
+    _cameras: Usd.Stage | None
 
     @property
     def _temp_stage(self) -> Usd.Stage:
         """The temporary stage of the running import, which must be open."""
         if self._temp is None:
-            raise hou.NodeError('A model import needs a temporary scene.')
+            raise hou.NodeError("A model import needs a temporary scene.")
         return self._temp
 
     @property
     def _cameras_stage(self) -> Usd.Stage:
         """The isolated stage the cameras of the running import are authored in."""
         if self._cameras is None:
-            raise hou.NodeError('A model import needs a temporary scene.')
+            raise hou.NodeError("A model import needs a temporary scene.")
         return self._cameras
 
     def asset_layer(self, asset: AssetModel, file_name: str) -> Sdf.Layer:
         """One named layer of an asset, kept next to the root layer of that asset."""
         root = self.create_container(asset).GetRootLayer()
-        path = os.path.join(os.path.dirname(root.identifier), file_name).replace('\\', '/')
+<<<<<<< Updated upstream
+        path = os.path.join(os.path.dirname(root.identifier), file_name).replace(
+            "\\", "/"
+        )
+=======
+        path = os.path.join(os.path.dirname(root.identifier), file_name).replace("\\", "/")
+>>>>>>> Stashed changes
         layer = Sdf.Layer.Find(path)
         if layer is None:
             layer = (
-                Sdf.Layer.FindOrOpen(path) if os.path.isfile(path) else Sdf.Layer.CreateNew(path)
+                Sdf.Layer.FindOrOpen(path)
+                if os.path.isfile(path)
+                else Sdf.Layer.CreateNew(path)
             )
         if layer is None:
-            raise hou.NodeError(f'Cannot open asset layer: {path}')
+            raise hou.NodeError(f"Cannot open asset layer: {path}")
         if file_name not in root.subLayerPaths:
             root.subLayerPaths.append(file_name)
             if self.settings.get_override() and layer.rootPrims:
@@ -1880,7 +2206,9 @@ class JbSceneTemp(JbSceneInstance):
         return layer
 
     @contextmanager
-    def layer_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
+    def layer_source(
+        self, asset: AssetModel, file_name: str
+    ) -> Generator[Usd.Stage, None, None]:
         """Author into one named layer of an asset, then return to its root layer."""
         stage = self.create_container(asset)
         target = stage.GetEditTarget()
@@ -1906,56 +2234,58 @@ class JbSceneTemp(JbSceneInstance):
             self._cameras = None
             self._temp_layer = None
 
-    def _save_geometry(self, converted: Usd.Stage, container: JbContainer) -> Optional[str]:
+    def _save_geometry(
+        self, converted: Usd.Stage, container: JbContainer
+    ) -> str | None:
         """Write the converted geometry as one usdc next to the layer of its container."""
         if not converted.GetPseudoRoot().GetChildren():
             return None
         converted.SetEditTarget(converted.GetSessionLayer())
         directory = os.path.dirname(container.GetRootLayer().identifier)
-        path = os.path.join(directory, 'geo.usdc')
+        path = os.path.join(directory, "geo.usdc")
         if not converted.Flatten().Export(path):
-            raise hou.NodeError(f'Cannot write asset geometry: {path}')
+            raise hou.NodeError(f"Cannot write asset geometry: {path}")
         return path
 
-    def _save_cameras(self, container: JbContainer) -> Optional[str]:
+    def _save_cameras(self, container: JbContainer) -> str | None:
         """Write the cameras of the running import as their own usd next to its container."""
         stage = self._cameras_stage
         if not stage.GetPseudoRoot().GetChildren():
             return None
         directory = os.path.dirname(container.GetRootLayer().identifier)
-        path = os.path.join(directory, 'cameras.usd')
+        path = os.path.join(directory, "cameras.usd")
         if not stage.Flatten().Export(path):
-            raise hou.NodeError(f'Cannot write asset cameras: {path}')
+            raise hou.NodeError(f"Cannot write asset cameras: {path}")
         return path
 
     def _reference(self, container: JbContainer, source: str, parent: str) -> None:
         """Reference every root of one converted file under one scope of a container."""
         original = Usd.Stage.Open(source)
         if original is None:
-            raise hou.NodeError(f'Cannot open USD source: {source}')
+            raise hou.NodeError(f"Cannot open USD source: {source}")
         roots = [
             prim
             for prim in original.GetPseudoRoot().GetChildren()
-            if prim.GetName() != 'HoudiniLayerInfo'
+            if prim.GetName() != "HoudiniLayerInfo"
         ]
         if not roots:
             return
         UsdGeom.Scope.Define(container, parent)
         for prim in roots:
-            target = container.DefinePrim(f'{parent}/{prim.GetName()}')
+            target = container.DefinePrim(f"{parent}/{prim.GetName()}")
             self.reference(target, source, str(prim.GetPath()))
             self.create_sockets(target)
 
     def create_sockets(self, root: Usd.Prim) -> None:
         """Author one placeholder per material the geometry of a container asks for."""
         for mesh in Usd.PrimRange(root):
-            if not mesh.IsA('Mesh') or mesh.IsInstanceProxy():
+            if not mesh.IsA("Mesh") or mesh.IsInstanceProxy():
                 continue
             for name, targets in self._socket_targets(mesh).items():
                 socket = self._socket(mesh.GetStage(), name)
                 relationship = socket.GetRelationship(
-                    'jikoBindingTargets'
-                ) or socket.CreateRelationship('jikoBindingTargets', custom=True)
+                    "jikoBindingTargets"
+                ) or socket.CreateRelationship("jikoBindingTargets", custom=True)
                 paths = list(relationship.GetTargets())
                 for target in targets:
                     if target.GetPath() not in paths:
@@ -1965,8 +2295,8 @@ class JbSceneTemp(JbSceneInstance):
     def _socket(self, container: JbContainer, name: str) -> Usd.Prim:
         """The placeholder of one material under the materials scope of a container."""
         root = self.container_root(container)
-        UsdGeom.Scope.Define(container, f'{root}/materials')
-        return container.DefinePrim(f'{root}/materials/{Tf.MakeValidIdentifier(name)}')
+        UsdGeom.Scope.Define(container, f"{root}/materials")
+        return container.DefinePrim(f"{root}/materials/{Tf.MakeValidIdentifier(name)}")
 
     def _socket_targets(self, mesh: Usd.Prim) -> dict[str, list[Usd.Prim]]:
         """The prims every material named by one mesh binds to."""
@@ -1999,10 +2329,16 @@ class JbSceneCamera(JbSceneTemp):
                 import_materials=False,
             )
         except hou.OperationFailed as error:
-            self.message(f'Cannot read FBX cameras: {source} ({error})')
+            self.message(f"Cannot read FBX cameras: {source} ({error})")
             return False
         try:
-            cameras = [node for node in parent.allSubChildren() if node.type().name() == 'cam']
+<<<<<<< Updated upstream
+            cameras = [
+                node for node in parent.allSubChildren() if node.type().name() == "cam"
+            ]
+=======
+            cameras = [node for node in parent.allSubChildren() if node.type().name() == "cam"]
+>>>>>>> Stashed changes
             for node in cameras:
                 self._author_camera(node, parent)
             return bool(cameras)
@@ -2012,7 +2348,7 @@ class JbSceneCamera(JbSceneTemp):
     def _author_camera(self, node: hou.ObjNode, root: hou.ObjNode) -> None:
         """Author one Houdini camera once, or once per animated frame of the import."""
         stage = self._cameras_stage
-        camera = UsdGeom.Camera.Define(stage, f'/{Tf.MakeValidIdentifier(node.name())}')
+        camera = UsdGeom.Camera.Define(stage, f"/{Tf.MakeValidIdentifier(node.name())}")
         self._camera_lens(node, camera)
         transform = UsdGeom.Xformable(camera).MakeMatrixXform()
         frames = self._animation_frames(node, root)
@@ -2031,17 +2367,21 @@ class JbSceneCamera(JbSceneTemp):
         ancestor: hou.OpNode | None = node
         while ancestor is not None:
             for parm in ancestor.parms():
-                frames.update((keyframe.frame() for keyframe in parm.keyframes()))
+                frames.update(keyframe.frame() for keyframe in parm.keyframes())
             ancestor = ancestor.parent()
         if frames:
             return sorted(frames)
-        chop = next((n for n in root.allSubChildren() if isinstance(n, hou.ChopNode)), None)
+        chop = next(
+            (n for n in root.allSubChildren() if isinstance(n, hou.ChopNode)), None
+        )
         if chop is None:
             return []
         start, end = chop.sampleRange()
         return [
             float(frame)
-            for frame in range(int(chop.samplesToFrame(start)), int(chop.samplesToFrame(end)) + 1)
+            for frame in range(
+                int(chop.samplesToFrame(start)), int(chop.samplesToFrame(end)) + 1
+            )
         ]
 
     @staticmethod
@@ -2065,21 +2405,36 @@ class JbSceneCamera(JbSceneTemp):
             parm = node.parm(name)
             return float(parm.eval()) if parm else fallback
 
+<<<<<<< Updated upstream
+        unit = 1.0 / (
+            100.0 * UsdGeom.GetStageMetersPerUnit(camera.GetPrim().GetStage())
+        )
+=======
         unit = 1.0 / (100.0 * UsdGeom.GetStageMetersPerUnit(camera.GetPrim().GetStage()))
-        width = 25.4 * unit * value('aperture', 1.41732)
+>>>>>>> Stashed changes
+        width = 25.4 * unit * value("aperture", 1.41732)
         camera.CreateHorizontalApertureAttr().Set(width)
         camera.CreateVerticalApertureAttr().Set(
-            width * value('resy', 1080.0) / value('resx', 1920.0)
+            width * value("resy", 1080.0) / value("resx", 1920.0)
         )
-        camera.CreateFocalLengthAttr().Set(unit * value('focal', 50.0))
-        near, far = (node.parm('near'), node.parm('far'))
+        camera.CreateFocalLengthAttr().Set(unit * value("focal", 50.0))
+        near, far = (node.parm("near"), node.parm("far"))
         camera.CreateClippingRangeAttr().Set(
-            Gf.Vec2f(float(near.eval()) if near else 0.1, float(far.eval()) if far else 10000.0)
+            Gf.Vec2f(
+                float(near.eval()) if near else 0.1,
+                float(far.eval()) if far else 10000.0,
+            )
         )
-        projection = node.parm('projection')
+        projection = node.parm("projection")
         chosen = projection.eval() if projection else 0
         camera.CreateProjectionAttr().Set(
-            'orthographic' if str(chosen).lower() in ('1', 'orthographic') else 'perspective'
+<<<<<<< Updated upstream
+            "orthographic"
+            if str(chosen).lower() in ("1", "orthographic")
+            else "perspective"
+=======
+            "orthographic" if str(chosen).lower() in ("1", "orthographic") else "perspective"
+>>>>>>> Stashed changes
         )
 
 
@@ -2095,9 +2450,9 @@ class JbSceneFile(JbSceneCamera):
         """Convert one model file into the temporary scene of the running import."""
         source = source_path(file.filepath)
         suffix = Path(source).suffix.lower()
-        if suffix in ('.abc',):
+        if suffix in (".abc",):
             return self._import_alembic(file)
-        if suffix == '.fbx':
+        if suffix == ".fbx":
             return self._import_fbx(file)
         self.message(
             f"Cannot import {source}: {suffix or 'no extension'} is not a convertible format"
@@ -2124,20 +2479,20 @@ class JbSceneFile(JbSceneCamera):
 
     def _fbx_placeholders(self, geometry: hou.Geometry) -> None:
         """Bake the placement attributes of every FBX placeholder into one transform matrix."""
-        translations = geometry.findPointAttrib('fbx_translation')
+        translations = geometry.findPointAttrib("fbx_translation")
         if translations is None:
             return
-        rotations = geometry.findPointAttrib('fbx_rotation')
-        scales = geometry.findPointAttrib('fbx_scale')
-        materials = geometry.findPrimAttrib('shop_materialpath')
+        rotations = geometry.findPointAttrib("fbx_rotation")
+        scales = geometry.findPointAttrib("fbx_scale")
+        materials = geometry.findPrimAttrib("shop_materialpath")
         placeholder, transform = self._placeholder_attribs(geometry)
         for prim in geometry.prims():
             if prim.numVertices() != 4:
                 continue
             matrix = self._fbx_matrix(prim, translations, rotations, scales)
             prim.setAttribValue(transform, matrix.asTuple())
-            material = prim.attribValue(materials) if materials else ''
-            prim.setAttribValue(placeholder, str(material or ''))
+            material = prim.attribValue(materials) if materials else ""
+            prim.setAttribValue(placeholder, str(material or ""))
 
     @staticmethod
     def _fbx_matrix(
@@ -2152,19 +2507,29 @@ class JbSceneFile(JbSceneCamera):
         scale = point.attribValue(scales) if scales else (1.0, 1.0, 1.0)
         return hou.hmath.buildTransform(
             {
-                'translate': tuple((float(value) for value in point.attribValue(translations))),
-                'rotate': tuple((math.degrees(float(value)) for value in rotation)),
-                'scale': tuple((float(value) for value in scale)),
+<<<<<<< Updated upstream
+                "translate": tuple(
+                    float(value) for value in point.attribValue(translations)
+                ),
+                "rotate": tuple(math.degrees(float(value)) for value in rotation),
+                "scale": tuple(float(value) for value in scale),
+=======
+                "translate": tuple((float(value) for value in point.attribValue(translations))),
+                "rotate": tuple((math.degrees(float(value)) for value in rotation)),
+                "scale": tuple((float(value) for value in scale)),
+>>>>>>> Stashed changes
             }
         )
 
-    def _placeholder_attribs(self, geometry: hou.Geometry) -> tuple[hou.Attrib, hou.Attrib]:
+    def _placeholder_attribs(
+        self, geometry: hou.Geometry
+    ) -> tuple[hou.Attrib, hou.Attrib]:
         """Asset name and transform attributes of placeholders, created when missing."""
-        placeholder = geometry.findPrimAttrib('jiko_placeholder') or geometry.addAttrib(
-            hou.attribType.Prim, 'jiko_placeholder', ''
+        placeholder = geometry.findPrimAttrib("jiko_placeholder") or geometry.addAttrib(
+            hou.attribType.Prim, "jiko_placeholder", ""
         )
-        transform = geometry.findPrimAttrib('jiko_transform') or geometry.addAttrib(
-            hou.attribType.Prim, 'jiko_transform', [0.0] * 16
+        transform = geometry.findPrimAttrib("jiko_transform") or geometry.addAttrib(
+            hou.attribType.Prim, "jiko_transform", [0.0] * 16
         )
         return (placeholder, transform)
 
@@ -2181,13 +2546,13 @@ class JbSceneFile(JbSceneCamera):
 
     def _alembic_names(self, geometry: hou.Geometry) -> None:
         """Name every Alembic primitive after the owner of its object path."""
-        attribute = geometry.findPrimAttrib('path') or geometry.addAttrib(
-            hou.attribType.Prim, 'path', ''
+        attribute = geometry.findPrimAttrib("path") or geometry.addAttrib(
+            hou.attribType.Prim, "path", ""
         )
         for prim in geometry.prims():
-            if prim.type().name() != 'AlembicRef':
+            if prim.type().name() != "AlembicRef":
                 continue
-            parts = str(prim.intrinsicValue('abcobjectpath')).split('/')
+            parts = str(prim.intrinsicValue("abcobjectpath")).split("/")
             if len(parts) > 1:
                 prim.setAttribValue(attribute, parts[-2])
 
@@ -2195,13 +2560,20 @@ class JbSceneFile(JbSceneCamera):
         """Mark the quad of every Alembic placeholder with its asset name and matrix."""
         placeholder, transform = self._placeholder_attribs(geometry)
         for prim in geometry.prims():
-            if prim.type().name() != 'AlembicRef' or prim.intrinsicValue('abcpointcount') != 4:
+<<<<<<< Updated upstream
+            if (
+                prim.type().name() != "AlembicRef"
+                or prim.intrinsicValue("abcpointcount") != 4
+            ):
+=======
+            if prim.type().name() != "AlembicRef" or prim.intrinsicValue("abcpointcount") != 4:
+>>>>>>> Stashed changes
                 continue
-            name = str(prim.intrinsicValue('abcfaceset'))
+            name = str(prim.intrinsicValue("abcfaceset"))
             if not name:
                 continue
             prim.setAttribValue(placeholder, name)
-            matrix = hou.Matrix4(prim.intrinsicValue('packedfulltransform'))
+            matrix = hou.Matrix4(prim.intrinsicValue("packedfulltransform"))
             prim.setAttribValue(transform, matrix.asTuple())
 
     def _load_geometry(
@@ -2213,7 +2585,7 @@ class JbSceneFile(JbSceneCamera):
             geometry.loadFromFile(source)
         except hou.OperationFailed as error:
             if report:
-                self.message(f'Cannot read model file: {source} ({error})')
+                self.message(f"Cannot read model file: {source} ({error})")
             return None
         if abs(meters_per_unit - 1.0) > 1e-09:
             scale = hou.Vector3(meters_per_unit, meters_per_unit, meters_per_unit)
@@ -2225,18 +2597,18 @@ class JbSceneFile(JbSceneCamera):
         layer = hou.lop.addLockedGeometry(
             self.prim_name(source),
             geometry,
-            {'partitionattribs': 'shop_materialpath', 'prefixpartitionsubsets': '0'},
+            {"partitionattribs": "shop_materialpath", "prefixpartitionsubsets": "0"},
         )
         self._temp_layer = layer
         self._temp_stage.GetRootLayer().subLayerPaths.append(layer)
 
     def export_file(self, _ext):
         """Houdini has no asset export yet."""
-        self.logger.warning('Houdini file export is not implemented.')
+        self.logger.warning("Houdini file export is not implemented.")
 
     def _export_fbx(self, _file_path):
         """Houdini has no FBX export yet."""
-        self.logger.warning('Houdini FBX export is not implemented.')
+        self.logger.warning("Houdini FBX export is not implemented.")
 
 
 # --- jiko_bridge_houdini.scene.jb_scene ---
@@ -2245,7 +2617,7 @@ class JbSceneFile(JbSceneCamera):
 class JbScene(JbSceneFile):
     """Houdini implementation of jb_scene operations."""
 
-    up_axis = 'Y'
+    up_axis = "Y"
     materials: JbMaterialImporter
 
     def __init__(self, source: JbSource):
@@ -2272,12 +2644,18 @@ class JbScene(JbSceneFile):
     def import_with_temp(self, file, target: JbContainer) -> None:
         """Import one model file, then author it into the container as a reference."""
         source = source_path(file.filepath)
-        if Path(source).suffix.lower() in ('.usd', '.usda', '.usdc', '.usdz'):
+        if Path(source).suffix.lower() in (".usd", ".usda", ".usdc", ".usdz"):
             path = source
         else:
             with self.temp_source(debug=False) as stage:
                 if not self.import_file(file):
-                    self.logger.warning('No objects imported for file: %s', file.filepath)
+<<<<<<< Updated upstream
+                    self.logger.warning(
+                        "No objects imported for file: %s", file.filepath
+                    )
+=======
+                    self.logger.warning("No objects imported for file: %s", file.filepath)
+>>>>>>> Stashed changes
                     return
                 root = self.container_root(target)
                 geometry = self._save_geometry(stage, target)
@@ -2285,13 +2663,13 @@ class JbScene(JbSceneFile):
                     self._reference(target, geometry, self.geometry_path(root))
                 cameras = self._save_cameras(target)
                 if cameras:
-                    self._reference(target, cameras, f'{root}/cameras')
+                    self._reference(target, cameras, f"{root}/cameras")
                 return
         self._reference(target, path, self.geometry_path(self.container_root(target)))
 
     def export_with_temp(self, _src, _ext):
         """Houdini has no asset export yet."""
-        self.logger.warning('Houdini asset export is not implemented.')
+        self.logger.warning("Houdini asset export is not implemented.")
 
     def get_project_filepath(self) -> str | None:
         """Path of the current hip file."""
@@ -2318,23 +2696,35 @@ class JbAssetExporter(JbAssetExporterBase):
 
     def export_asset(self):
         """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbAssetExporter.export_asset is not implemented.')
+        self.logger.warning("Houdini JbAssetExporter.export_asset is not implemented.")
 
     def export_message(self):
         """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbAssetExporter.export_message is not implemented.')
+<<<<<<< Updated upstream
+        self.logger.warning(
+            "Houdini JbAssetExporter.export_message is not implemented."
+        )
+=======
+        self.logger.warning("Houdini JbAssetExporter.export_message is not implemented.")
+>>>>>>> Stashed changes
 
     def _collect_data(self):
         """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbAssetExporter._collect_data is not implemented.')
+        self.logger.warning("Houdini JbAssetExporter._collect_data is not implemented.")
 
     def _update_asset(self, container):
         """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbAssetExporter._update_asset is not implemented.')
+        self.logger.warning("Houdini JbAssetExporter._update_asset is not implemented.")
 
     def _create_new_asset(self, objects):
         """Reserved by the common DCC interface."""
-        self.logger.warning('Houdini JbAssetExporter._create_new_asset is not implemented.')
+<<<<<<< Updated upstream
+        self.logger.warning(
+            "Houdini JbAssetExporter._create_new_asset is not implemented."
+        )
+=======
+        self.logger.warning("Houdini JbAssetExporter._create_new_asset is not implemented.")
+>>>>>>> Stashed changes
 
 
 class JbAssetSolo(JbAssetSoloBase):
@@ -2344,7 +2734,7 @@ class JbAssetSolo(JbAssetSoloBase):
     settings_class = JbSettings
 
     def solo(self) -> None:
-        self.logger.warning('Houdini solo mode is not implemented.')
+        self.logger.warning("Houdini solo mode is not implemented.")
 
 
 class JbCommands:
@@ -2388,7 +2778,7 @@ class JbCommands:
 
 # Settings dialog of the plugin, built with the Qt that ships with Houdini.
 
-EXPORT_FORMATS = ('fbx', 'abc')
+EXPORT_FORMATS = ("fbx", "abc")
 
 
 class JbSettingsDialog(QtWidgets.QDialog):
@@ -2396,7 +2786,7 @@ class JbSettingsDialog(QtWidgets.QDialog):
 
     def __init__(self, settings: JbSettings, parent=None):
         super().__init__(parent if parent is not None else hou.qt.mainWindow())
-        self.setWindowTitle('Jiko Bridge')
+        self.setWindowTitle("Jiko Bridge")
         self.settings = settings
         self.export_format = QtWidgets.QComboBox()
         self.export_format.addItems(EXPORT_FORMATS)
@@ -2407,19 +2797,19 @@ class JbSettingsDialog(QtWidgets.QDialog):
         self.convert_space.setChecked(settings.get_convert_space())
         self.override = QtWidgets.QCheckBox()
         self.override.setChecked(settings.get_override())
-        self.cache_path = QtWidgets.QLineEdit(str(settings.get('cache_path')))
-        browse = QtWidgets.QPushButton('...')
+        self.cache_path = QtWidgets.QLineEdit(str(settings.get("cache_path")))
+        browse = QtWidgets.QPushButton("...")
         browse.setFixedWidth(32)
         browse.clicked.connect(self._choose_cache_path)
         cache_row = QtWidgets.QHBoxLayout()
         cache_row.addWidget(self.cache_path)
         cache_row.addWidget(browse)
         layout = QtWidgets.QFormLayout(self)
-        layout.addRow('Export format', self.export_format)
-        layout.addRow('Import with materials', self.import_with_materials)
-        layout.addRow('Convert units', self.convert_space)
-        layout.addRow('Override cached assets', self.override)
-        layout.addRow('Cache path', cache_row)
+        layout.addRow("Export format", self.export_format)
+        layout.addRow("Import with materials", self.import_with_materials)
+        layout.addRow("Convert units", self.convert_space)
+        layout.addRow("Override cached assets", self.override)
+        layout.addRow("Cache path", cache_row)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         )
@@ -2430,7 +2820,7 @@ class JbSettingsDialog(QtWidgets.QDialog):
     def _choose_cache_path(self) -> None:
         """Pick the cache directory, keeping the field untouched when cancelled."""
         chosen = QtWidgets.QFileDialog.getExistingDirectory(
-            self, 'Cache path', self.cache_path.text()
+            self, "Cache path", self.cache_path.text()
         )
         if chosen:
             self.cache_path.setText(chosen)
@@ -2441,7 +2831,7 @@ class JbSettingsDialog(QtWidgets.QDialog):
         self.settings.set_import_with_materials(self.import_with_materials.isChecked())
         self.settings.set_convert_space(self.convert_space.isChecked())
         self.settings.set_override(self.override.isChecked())
-        self.settings.set('cache_path', self.cache_path.text())
+        self.settings.set("cache_path", self.cache_path.text())
         super().accept()
 
 
@@ -2465,4 +2855,4 @@ def show_settings() -> None:
 
 # Entry point of the bundled plugin.
 
-__all__ = ['JbCommands', 'show_settings']
+__all__ = ["JbCommands", "show_settings"]

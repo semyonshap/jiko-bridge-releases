@@ -6,7 +6,10 @@ build-backend = "hatchling.build"
 name = "jiko-bridge-c4d"
 dynamic = ["version"]
 requires-python = ">=3.10"
-dependencies = ["jiko-bridge-client>=1.0.0"]
+dependencies = ["jiko-bridge-client"]
+
+[tool.uv.sources]
+jiko-bridge-client = { workspace = true }
 
 [tool.hatch.version]
 path = "jiko_bridge_c4d/__init__.py"

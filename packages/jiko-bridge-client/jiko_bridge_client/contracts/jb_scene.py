@@ -2,16 +2,13 @@ from __future__ import annotations
 
 import hashlib
 from abc import ABC, abstractmethod
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from logging import Logger
 from typing import (
     TYPE_CHECKING,
     Any,
-    Generator,
     Generic,
-    List,
-    Optional,
-    Sequence,
     TypeAlias,
     TypeGuard,
     TypeVar,
@@ -37,7 +34,7 @@ JbObjectT = TypeVar("JbObjectT")
 JbMaterialT = TypeVar("JbMaterialT")
 
 # Exported file: its path and the metres in one of its units.
-JbExportResult: TypeAlias = Optional[tuple[str, float]]
+JbExportResult: TypeAlias = tuple[str, float] | None
 
 
 class JbSceneBaseABC(
@@ -108,7 +105,7 @@ class JbSceneViewportABC(
         The default leaves the view as it is.
         """
 
-    def capture_viewport(self) -> Optional[str]:
+    def capture_viewport(self) -> str | None:
         """Save what the current view of the scene shows to a temporary image file.
 
         The file lands in the plugin cache under the preview name prefix. The default
@@ -144,25 +141,33 @@ class JbSceneObjectsABC(
         return []
 
     @abstractmethod
-    def is_container(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbContainerT]:
+    def is_container(
+        self, obj: JbObjectT | JbContainerT | JbMaterialT
+    ) -> TypeGuard[JbContainerT]:
         """Whether the given data is one of the scene's asset containers."""
         log_not_implemented(self.logger)
         return False
 
     @abstractmethod
-    def is_object(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbObjectT]:
+    def is_object(
+        self, obj: JbObjectT | JbContainerT | JbMaterialT
+    ) -> TypeGuard[JbObjectT]:
         """Whether the given data is an object of the scene, not a container or a material."""
         log_not_implemented(self.logger)
         return False
 
     @abstractmethod
-    def is_material(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbMaterialT]:
+    def is_material(
+        self, obj: JbObjectT | JbContainerT | JbMaterialT
+    ) -> TypeGuard[JbMaterialT]:
         """Whether the given data is a material of the scene."""
         log_not_implemented(self.logger)
         return False
 
     @abstractmethod
-    def is_instance(self, obj: JbObjectT | JbContainerT | JbMaterialT) -> TypeGuard[JbObjectT]:
+    def is_instance(
+        self, obj: JbObjectT | JbContainerT | JbMaterialT
+    ) -> TypeGuard[JbObjectT]:
         """Whether the object instances another asset instead of holding its own data."""
         log_not_implemented(self.logger)
         return False
@@ -199,7 +204,7 @@ class JbSceneObjectsABC(
     @abstractmethod
     def get_parent(
         self, obj: JbObjectT | JbContainerT | JbMaterialT
-    ) -> Optional[JbObjectT | JbContainerT]:
+    ) -> JbObjectT | JbContainerT | None:
         """Return the parent of the given object, or None when it is a root."""
         log_not_implemented(self.logger)
         return None
@@ -219,7 +224,9 @@ class JbSceneObjectsABC(
         The default leaves the scene as it is.
         """
 
-    def set_container_visible(self, container: JbContainerT, visible: bool | None) -> None:
+    def set_container_visible(
+        self, container: JbContainerT, visible: bool | None
+    ) -> None:
         """Show, hide or release one container; None lets it inherit from its parent.
 
         The default leaves the scene as it is.
@@ -250,7 +257,7 @@ class JbSceneContainersABC(
         return f"Asset_{asset.pack_name}_{asset.asset_name}"
 
     @abstractmethod
-    def get_container(self, asset: AssetModel) -> Optional[JbContainerT]:
+    def get_container(self, asset: AssetModel) -> JbContainerT | None:
         """Get the container of the given asset, once it already holds its model."""
         log_not_implemented(self.logger)
         return None
@@ -259,20 +266,24 @@ class JbSceneContainersABC(
     def create_container(
         self,
         asset: AssetModel,
-        file: Optional[AssetFile] = None,
+        file: AssetFile | None = None,
     ) -> JbContainerT:
         """Create the container of the given asset and store its asset data."""
         log_not_implemented(self.logger)
         return cast(JbContainerT, None)
 
     @abstractmethod
-    def asset_of(self, data: JbObjectT | JbContainerT | JbMaterialT) -> Optional[AssetModel]:
+    def asset_of(
+        self, data: JbObjectT | JbContainerT | JbMaterialT
+    ) -> AssetModel | None:
         """Return the asset stored on the given scene data itself, without resolving it."""
         log_not_implemented(self.logger)
         return None
 
     @abstractmethod
-    def read_asset(self, data: JbObjectT | JbContainerT | JbMaterialT) -> Optional[AssetModel]:
+    def read_asset(
+        self, data: JbObjectT | JbContainerT | JbMaterialT
+    ) -> AssetModel | None:
         """Return the asset the given scene data stands for, resolved up to its container."""
         log_not_implemented(self.logger)
         return None
@@ -282,7 +293,7 @@ class JbSceneContainersABC(
         self,
         data: JbContainerT | JbObjectT,
         asset: AssetModel,
-        file: Optional[AssetFile] = None,
+        file: AssetFile | None = None,
     ) -> None:
         """Store the asset in the custom properties of the given scene data."""
         log_not_implemented(self.logger)
@@ -297,10 +308,11 @@ class JbSceneContainersABC(
     def prepare_material(self, material: JbMaterialT, asset: AssetModel) -> None:
         """Give a resolved material its asset."""
         log_not_implemented(self.logger)
-        return None
 
     @abstractmethod
-    def get_container_from_data(self, data: JbContainerT | JbObjectT) -> Optional[JbContainerT]:
+    def get_container_from_data(
+        self, data: JbContainerT | JbObjectT
+    ) -> JbContainerT | None:
         """Return the container the given scene data stands for, itself when it already is one.
 
         Data that instances another asset stands for the asset it references.
@@ -308,7 +320,9 @@ class JbSceneContainersABC(
         log_not_implemented(self.logger)
         return None
 
-    def get_containers_from_objects(self, objects: list[JbObjectT]) -> list[JbContainerT]:
+    def get_containers_from_objects(
+        self, objects: list[JbObjectT]
+    ) -> list[JbContainerT]:
         """Return the containers the given objects stand for, each of them once."""
         found: dict[str, JbContainerT] = {}
         for obj in objects:
@@ -326,7 +340,9 @@ class JbSceneContainersABC(
         """Remove the empty objects a container keeps after resolving its placeholders."""
 
     @abstractmethod
-    def get_children(self, obj: JbObjectT | JbContainerT) -> list[JbObjectT | JbContainerT]:
+    def get_children(
+        self, obj: JbObjectT | JbContainerT
+    ) -> list[JbObjectT | JbContainerT]:
         """Return the children of the given object or container."""
         log_not_implemented(self.logger)
         return []
@@ -355,9 +371,9 @@ class JbSceneInstancesABC(
         self,
         container: JbContainerT,
         asset: AssetModel,
-        parent: Optional[JbContainerT] = None,
-        source: Optional[JbObjectT] = None,
-    ) -> Optional[JbObjectT]:
+        parent: JbContainerT | None = None,
+        source: JbObjectT | None = None,
+    ) -> JbObjectT | None:
         """Create an instance of an asset container, placed under the given parent."""
         log_not_implemented(self.logger)
         return None
@@ -376,7 +392,7 @@ class JbSceneInstancesABC(
         return instance
 
     @abstractmethod
-    def get_names_from_placeholder(self, obj: JbObjectT) -> List[str]:
+    def get_names_from_placeholder(self, obj: JbObjectT) -> list[str]:
         """Extract placeholder info from objects and remove them."""
         log_not_implemented(self.logger)
         return []
@@ -395,7 +411,9 @@ class JbSceneHostABC(
         return []
 
     @abstractmethod
-    def move_objects_to_container(self, objects: list[JbObjectT], container: JbContainerT) -> None:
+    def move_objects_to_container(
+        self, objects: list[JbObjectT], container: JbContainerT
+    ) -> None:
         """Move objects into target collection."""
         log_not_implemented(self.logger)
 
@@ -482,7 +500,7 @@ class JbSceneFileABC(
 
     def finish_asset(self, asset: AssetModel) -> None:
         """Persist the work of one asset once it is fully imported."""
-        return None
+        return
 
     _messages: list[str]
 
@@ -502,8 +520,10 @@ class JbSceneFileABC(
         if self.messages:
             self.logger.warning("\n".join(self.messages))
 
-        return None
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
     @abstractmethod
     def export_with_temp(
         self,
@@ -515,7 +535,7 @@ class JbSceneFileABC(
         return None
 
     @abstractmethod
-    def get_project_filepath(self) -> Optional[str]:
+    def get_project_filepath(self) -> str | None:
         """Return the current project filepath, if it exists."""
         log_not_implemented(self.logger)
         return None
@@ -541,7 +561,9 @@ class JbMaterialImporterABC(ABC, Generic[JbSourceT, JbMaterialT]):
         return None
 
     @abstractmethod
-    def import_material(self, asset: AssetModel, file: AssetFile) -> Optional[JbMaterialT]:
+    def import_material(
+        self, asset: AssetModel, file: AssetFile
+    ) -> JbMaterialT | None:
         """Import a single material file into the scene."""
         log_not_implemented(contract_logger)
         return None

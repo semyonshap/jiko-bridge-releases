@@ -1,7 +1,6 @@
 """The asset a container or object of a scene stands for."""
 
 import os
-from typing import Optional
 
 from jiko_bridge_client import AssetModel
 
@@ -11,7 +10,7 @@ from .jb_scene_objects import JbSceneObjects
 class JbSceneAsset(JbSceneObjects):
     """Reading and writing the asset of a container."""
 
-    def asset_of(self, data) -> Optional[AssetModel]:
+    def asset_of(self, data) -> AssetModel | None:
         """The asset stored on this exact collection or object, read off its custom properties."""
         return AssetModel.from_container_fields(
             data.get("jb_pack_name", None),
@@ -20,7 +19,7 @@ class JbSceneAsset(JbSceneObjects):
             data.get("jb_vault_name", None),
         )
 
-    def read_asset(self, data) -> Optional[AssetModel]:
+    def read_asset(self, data) -> AssetModel | None:
         container = self.get_container_from_data(data)
         return self.asset_of(container) if container is not None else None
 

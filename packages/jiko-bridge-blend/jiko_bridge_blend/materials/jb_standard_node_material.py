@@ -1,4 +1,5 @@
 import bpy
+
 from jiko_bridge_client import get_logger
 
 from .jb_base_node_material import JbBaseNodeMaterial
@@ -98,7 +99,9 @@ class JbStandardNodeMaterial(JbBaseNodeMaterial):
             disp_node = self._nodes.new("ShaderNodeDisplacement")
             disp_node.name = "displacement"
         self._links.new(tex.outputs["Color"], disp_node.inputs["Height"])
-        self._links.new(disp_node.outputs["Displacement"], self._output.inputs["Displacement"])
+        self._links.new(
+            disp_node.outputs["Displacement"], self._output.inputs["Displacement"]
+        )
 
     def _wire_ao(self, path: str) -> None:
         ao_tex = self._make_texture_node("ao", path, "Non-Color")

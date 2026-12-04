@@ -1,7 +1,8 @@
 import os
 
-import maya.cmds as cmds
 from jb_asset_model import AssetModel
+
+from maya import cmds
 
 
 class JB_AssetImporter:
@@ -9,9 +10,9 @@ class JB_AssetImporter:
         file_ext = os.path.splitext(asset.asset_path)[1].lower()
 
         try:
-            if file_ext in ['.fbx']:
+            if file_ext in [".fbx"]:
                 return self.import_fbx(asset.asset_path)
-            elif file_ext in ['.abc']:
+            elif file_ext in [".abc"]:
                 return self.import_alembic(asset.asset_path)
             else:
                 print(f"Неподдерживаемый тип файла: {file_ext}")

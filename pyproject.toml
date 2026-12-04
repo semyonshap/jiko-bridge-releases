@@ -1,12 +1,29 @@
+[tool.uv.workspace]
+members = [
+    "packages/jiko-bridge-blend",
+    "packages/jiko-bridge-c4d",
+    "packages/jiko-bridge-client",
+    "packages/jiko-bridge-houdini",
+    "packages/jiko-bridge-usd",
+    "packages/jiko-bundler",
+]
+
+[tool.uv.sources]
+jiko-bridge-blend = { workspace = true }
+jiko-bridge-c4d = { workspace = true }
+jiko-bridge-client = { workspace = true }
+jiko-bridge-houdini = { workspace = true }
+jiko-bridge-usd = { workspace = true }
+jiko-bundler = { workspace = true }
+
 [dependency-groups]
 dev = [
     "mypy",
-    "pylint",
     "fake-bpy-module-latest",
-    "types-houdini",
+    "types-houdini==21.0.512.3",
     "types-usd",
-    "black",
-    "isort"
+    "pytest",
+    "ruff>=0.17.6",
 ]
 
 [tool.mypy]
@@ -47,40 +64,60 @@ profile = "black"
 line_length = 100
 supported_extensions = ["py", "pyi", "pyx", "pyp"]
 
-[tool.pylint.MASTER]
-ignored-modules = [
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["doc", "research", "out", "otls", "plugins", "backup", "cache"]
+
+[tool.ruff.lint]
+select = [
+    "F",
+    "E",
+    "W",
+    "I",
+    "B",
+    "PL",
+]
+ignore = [
+    "E501",
+    "PLC0415",
+    "PLC2701",
+    "PLR0904",
+    "PLR0911",
+    "PLR0912",
+    "PLR0913",
+    "PLR0915",
+    "PLR0917",
+    "PLR2004",
+    "PLR6301",
+    "PLW1641",
+    "PLW2901",
+    "E402",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["SLF001"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "jiko_bridge_client",
+    "jiko_bridge_c4d",
+    "jiko_bridge_blend",
+    "jiko_bridge_houdini",
+    "jiko_bridge_usd",
+    "jiko_bundler",
+]
+known-third-party = [
     "c4d",
     "maxon",
     "hou",
-    "hdefereval",
-    "hutil",
-    "loputils",
     "pxr",
-    "radialmenu",
     "bpy",
     "bmesh",
     "mathutils",
     "addon_utils",
+    "radialmenu",
+    "hdefereval",
+    "hutil",
+    "loputils",
 ]
-generated-members = ["c4d.*"]
-
-[tool.pylint."MESSAGES CONTROL"]
-disable = [
-    "too-few-public-methods",
-    "broad-exception-caught",
-
-    "missing-module-docstring",
-    "missing-class-docstring",
-
-    "too-many-arguments",
-    "too-many-positional-arguments",
-    "too-many-branches",
-    "too-many-ancestors",
-    "too-many-instance-attributes",
-    "too-many-public-methods",
-
-    "useless-return",
-]
-
-[tool.pylint.SIMILARITIES]
-min-similarity-lines = 12

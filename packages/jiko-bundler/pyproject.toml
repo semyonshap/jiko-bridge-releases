@@ -10,9 +10,9 @@ requires-python = ">=3.10"
 authors = [{ name = "Semyon Shapoval" }]
 dependencies = []
 
-[project.scripts]
-jiko-bundle = "jiko_bundler.cli:main"
-
 [tool.hatch.build.targets.wheel]
 packages = ["jiko_bundler"]
+
+[tool.pylint."MESSAGES CONTROL"]
+disable = ["invalid-name"]
 

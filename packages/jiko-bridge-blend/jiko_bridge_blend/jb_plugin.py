@@ -28,8 +28,12 @@ class JB_PT_Commands(bpy.types.Panel):  # pylint: disable=invalid-name
 
         col.separator()
 
-        col.operator("jiko_bridge.instance_asset", text="Instance Asset", icon="DUPLICATE")
-        col.operator("jiko_bridge.select_asset", text="Select in Bridge", icon="VIEWZOOM")
+        col.operator(
+            "jiko_bridge.instance_asset", text="Instance Asset", icon="DUPLICATE"
+        )
+        col.operator(
+            "jiko_bridge.select_asset", text="Select in Bridge", icon="VIEWZOOM"
+        )
         col.operator("jiko_bridge.preview_asset", text="Preview", icon="IMAGE_DATA")
 
         col.separator()
@@ -59,8 +63,12 @@ class JB_MT_PIE_AssetActions(bpy.types.Menu):  # pylint: disable=invalid-name
         pie.operator("jiko_bridge.import_asset", text="Import Asset", icon="IMPORT")
         pie.operator("jiko_bridge.export_asset", text="Export Asset", icon="EXPORT")
         pie.operator("jiko_bridge.solo", text="Solo Asset", icon="ZOOM_SELECTED")
-        pie.operator("jiko_bridge.instance_asset", text="Instance Asset", icon="DUPLICATE")
-        pie.operator("jiko_bridge.select_asset", text="Select in Bridge", icon="VIEWZOOM")
+        pie.operator(
+            "jiko_bridge.instance_asset", text="Instance Asset", icon="DUPLICATE"
+        )
+        pie.operator(
+            "jiko_bridge.select_asset", text="Select in Bridge", icon="VIEWZOOM"
+        )
         pie.operator("jiko_bridge.preview_asset", text="Preview", icon="IMAGE_DATA")
 
 

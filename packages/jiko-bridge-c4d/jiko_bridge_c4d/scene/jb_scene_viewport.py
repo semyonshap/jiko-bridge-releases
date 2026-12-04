@@ -1,6 +1,6 @@
-from typing import Optional
 
 import c4d
+
 from jiko_bridge_c4d.jb_types import JbMaterial, JbObject, JbSceneBase
 
 # Renderer the viewport capture goes through.
@@ -31,7 +31,7 @@ class JbSceneViewport(JbSceneBase):
         """Move the view onto the geometry the scene currently shows."""
         c4d.CallCommand(12288)
 
-    def capture_viewport(self) -> Optional[str]:
+    def capture_viewport(self) -> str | None:
         """Save the current view of the document as a square image with a transparent background."""
         size = self.capture_size
         render_data = c4d.documents.RenderData()
@@ -55,7 +55,9 @@ class JbSceneViewport(JbSceneBase):
             return None
 
         path = self.settings.get_cache_file("png", self.capture_prefix)
-        saved = bitmap.Save(path, c4d.FILTER_PNG, c4d.BaseContainer(), c4d.SAVEBIT_ALPHA)
+        saved = bitmap.Save(
+            path, c4d.FILTER_PNG, c4d.BaseContainer(), c4d.SAVEBIT_ALPHA
+        )
         if saved != c4d.IMAGERESULT_OK:
             self.logger.warning("Cannot save the viewport capture to %s", path)
             return None

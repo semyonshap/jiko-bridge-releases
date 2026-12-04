@@ -1,6 +1,6 @@
-from typing import Optional
 
 import bpy
+
 from jiko_bridge_client import AssetFile, AssetModel, get_logger
 
 from ..jb_types import JbMaterialImporterBase
@@ -21,7 +21,9 @@ class JbMaterialImporter(JbMaterialImporterBase):
         """Return the material name, or None if the material is missing."""
         return material.name if material else None
 
-    def import_material(self, asset: AssetModel, file: AssetFile) -> Optional[bpy.types.Material]:
+    def import_material(
+        self, asset: AssetModel, file: AssetFile
+    ) -> bpy.types.Material | None:
         """Import a single material file into the scene."""
         if file.asset_type is None or file.filepath is None:
             material_import_logger.error("Material file is missing type or path")

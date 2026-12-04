@@ -8,7 +8,7 @@ else
     -include MakeLinux.mk
 endif
 
-.PHONY: help venv test c4d-test blend-test run-houdini lint typecheck
+.PHONY: help venv test unit-test c4d-test blend-test run-houdini lint typecheck
 
 include MakePkg.mk
 
@@ -16,23 +16,23 @@ help: ## Show this help message
 	@awk '/^[a-zA-Z_-]+:.*?## / {printf "\033[36m%-20s\033[0m %s\n", $$1, substr($$0, index($$0, "##")+3)}' $(MAKEFILE_LIST)
 
 venv:
-	python -m venv .venv
-	$(PYTHON) -m pip install --upgrade pip
-	$(PYTHON) -m pip install --group dev
-	make pkg-install
+	uv sync
 
-sync-deps: pkg-install ## Install/update dev dependency group
-	$(PIP) install --group dev
+sync: ## Install/update the workspace and the dev dependency group
+	uv sync
 
 format:
-	$(PYTHON) -m black plugins packages tests out
-	$(PYTHON) -m isort plugins packages tests out
+	uv run ruff format plugins packages tests out
+	uv run ruff check plugins packages tests out --fix
 
 lint: ## Lint packages/ and tests/ (extra paths via ARGS)
-	$(PYTHON) -m pylint --rcfile=pyproject.toml $(PKG_PATHS) tests
+	uv run ruff check $(PKG_PATHS) tests
 
 typecheck: ## Typecheck packages/ and tests/ (extra paths via ARGS)
-	$(PYTHON) -m mypy --config-file=pyproject.toml --python-version=3.11 $(PKG_PATHS) tests
+	uv run mypy --config-file=pyproject.toml --python-version=3.11 $(PKG_PATHS) tests
+
+unit-test: ## Run unit tests (integration tests need a host app)
+	uv run pytest tests --ignore=tests/integration
 
 all: format lint typecheck ## Lint and typecheck packages/ and tests/
 
@@ -43,7 +43,7 @@ c4d-dev:
 	@set "JB_TRACE=1" && \
 	"$(C4D_PATH)" g_console=true
 
-test: c4d-test blend-test ## Run evry integration test
+test: unit-test c4d-test blend-test ## Run every test
 
 c4d-test:
 	@cls

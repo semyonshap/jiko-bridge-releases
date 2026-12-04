@@ -9,7 +9,9 @@ from ..models import AssetFile, AssetModel
 from .jb_asset_base import JbAssetBase
 
 
-class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetExporterABC(
+    JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Base class for asset exporters holding the shared export workflow.
 
     As in the importer, the source document is constructor-only and the plugin
@@ -84,7 +86,9 @@ class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
 
         filepath, meters = exported
 
-        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
+        properties = AssetModel.build_properties(
+            metersPerUnit=meters, upAxis=self.scene.up_axis
+        )
 
         asset.files = [
             AssetFile(
@@ -107,7 +111,9 @@ class JbAssetExporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
 
         filepath, meters = exported
 
-        properties = AssetModel.build_properties(metersPerUnit=meters, upAxis=self.scene.up_axis)
+        properties = AssetModel.build_properties(
+            metersPerUnit=meters, upAxis=self.scene.up_axis
+        )
 
         asset = self.api.create_asset(
             AssetModel(files=[AssetFile(filepath=filepath, properties=properties)])

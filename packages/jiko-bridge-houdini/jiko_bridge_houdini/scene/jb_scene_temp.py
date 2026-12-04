@@ -1,21 +1,22 @@
 """Temporary scenes used while importing model files."""
 
 import os
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator, Optional
 
 import hou
+from pxr import Usd, UsdGeom
+
 from jiko_bridge_houdini.jb_types import JbContainer
 from jiko_bridge_houdini.scene.jb_scene_container import JbSceneContainer
-from pxr import Usd, UsdGeom
 
 
 class JbSceneTemp(JbSceneContainer):
     """Houdini implementation of temp operations."""
 
-    _temp: Optional[Usd.Stage]
-    _temp_layer: Optional[str]
-    _cameras: Optional[Usd.Stage]
+    _temp: Usd.Stage | None
+    _temp_layer: str | None
+    _cameras: Usd.Stage | None
 
     @property
     def _temp_stage(self) -> Usd.Stage:
@@ -48,7 +49,9 @@ class JbSceneTemp(JbSceneContainer):
             self._cameras = None
             self._temp_layer = None
 
-    def _save_geometry(self, converted: Usd.Stage, container: JbContainer) -> Optional[str]:
+    def _save_geometry(
+        self, converted: Usd.Stage, container: JbContainer
+    ) -> str | None:
         """Write the converted geometry as one usdc next to the layer of its container."""
         if not converted.GetPseudoRoot().GetChildren():
             return None
@@ -59,7 +62,7 @@ class JbSceneTemp(JbSceneContainer):
             raise hou.NodeError(f"Cannot write asset geometry: {path}")
         return path
 
-    def _save_cameras(self, container: JbContainer) -> Optional[str]:
+    def _save_cameras(self, container: JbContainer) -> str | None:
         """Write the cameras of the running import as their own usd next to its container."""
         stage = self._cameras_stage
         if not stage.GetPseudoRoot().GetChildren():

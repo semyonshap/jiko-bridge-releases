@@ -1,7 +1,7 @@
 import os
 import sys
+from collections.abc import Callable
 from contextlib import contextmanager
-from typing import Callable
 
 import c4d
 
@@ -74,7 +74,9 @@ def busy_cursor(status_text: str = ""):
 def load_arnold_module():
     """Load Arnold module if it exists in the Cinema 4D library path."""
     try:
-        arnold_folder = os.path.join(c4d.storage.GeGetC4DPath(c4d.C4D_PATH_LIBRARY), "scripts")
+        arnold_folder = os.path.join(
+            c4d.storage.GeGetC4DPath(c4d.C4D_PATH_LIBRARY), "scripts"
+        )
         if os.path.exists(arnold_folder) and arnold_folder not in sys.path:
             sys.path.append(arnold_folder)
     except OSError as e:

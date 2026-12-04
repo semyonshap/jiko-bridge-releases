@@ -1,7 +1,8 @@
 import re
-from typing import Optional, TypeGuard
+from typing import TypeGuard
 
 import c4d
+
 from jiko_bridge_c4d.jb_types import JbContainer, JbData, JbMaterial, JbObject
 from jiko_bridge_c4d.scene.jb_scene_viewport import JbSceneViewport
 
@@ -93,7 +94,7 @@ class JbSceneObjects(JbSceneViewport):
             obj.Remove()
             obj.InsertUnder(container)
 
-    def get_parent(self, obj) -> Optional[c4d.BaseObject]:
+    def get_parent(self, obj) -> c4d.BaseObject | None:
         """The parent object of a scene object, or None when it sits at the root."""
         return obj.GetUp()
 
@@ -141,15 +142,21 @@ class JbSceneObjects(JbSceneViewport):
         if element is not None:
             obj[element] = value
 
-    def set_container_visible(self, container: c4d.BaseObject, visible: Optional[bool]) -> None:
+    def set_container_visible(
+        self, container: c4d.BaseObject, visible: bool | None
+    ) -> None:
         """Show a container of the solo, or hand the container back to the Assets root default."""
         mode = VISIBLE_ON if visible else VISIBLE_DEFAULT
         container[c4d.ID_BASEOBJECT_VISIBILITY_EDITOR] = mode
         container[c4d.ID_BASEOBJECT_VISIBILITY_RENDER] = mode
 
-    def set_visible(self, obj: c4d.BaseObject, visible: Optional[bool]) -> None:
+    def set_visible(self, obj: c4d.BaseObject, visible: bool | None) -> None:
         """Show or hide one object of the document; None hands it back to its parent."""
-        mode = VISIBLE_DEFAULT if visible is None else (VISIBLE_ON if visible else VISIBLE_OFF)
+        mode = (
+            VISIBLE_DEFAULT
+            if visible is None
+            else (VISIBLE_ON if visible else VISIBLE_OFF)
+        )
         obj[c4d.ID_BASEOBJECT_VISIBILITY_EDITOR] = mode
         obj[c4d.ID_BASEOBJECT_VISIBILITY_RENDER] = mode
 
@@ -182,7 +189,7 @@ class JbSceneObjects(JbSceneViewport):
         for dup in duplicates:
             dup.Remove()
 
-    def _find_material(self, name: str) -> Optional[c4d.BaseMaterial]:
+    def _find_material(self, name: str) -> c4d.BaseMaterial | None:
         """The material of the scene under the given name, if it has one."""
         material = self.source.GetFirstMaterial()
         while material:

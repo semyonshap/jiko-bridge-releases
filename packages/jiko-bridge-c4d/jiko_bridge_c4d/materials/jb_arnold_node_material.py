@@ -62,10 +62,14 @@ class JbArnoldNodeMaterial(JbBaseNodeMaterial):
         if img_out is None:
             return
 
-        correct = self._make_labeled_node(self._graph, ARNOLD_COLCORRECT, "basecolor_correct")
+        correct = self._make_labeled_node(
+            self._graph, ARNOLD_COLCORRECT, "basecolor_correct"
+        )
 
         self._connect_port(img_out, correct, PORT_CC_INPUT)
-        self._connect_port(self.get_output_ports(correct), self._surface, PORT_BASE_COLOR)
+        self._connect_port(
+            self.get_output_ports(correct), self._surface, PORT_BASE_COLOR
+        )
 
     def _wire_normal(self, path) -> None:
         img_out = self._make_image_node("normal", path)

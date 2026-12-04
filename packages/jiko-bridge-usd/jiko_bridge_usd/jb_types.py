@@ -2,8 +2,9 @@
 
 from typing import Any, TypeAlias
 
-from jiko_bridge_client import JbMaterialImporterABC, JbSceneInstancesABC
 from pxr import Usd
+
+from jiko_bridge_client import JbMaterialImporterABC, JbSceneInstancesABC
 
 JbObject: TypeAlias = Usd.Prim
 JbContainer: TypeAlias = Usd.Stage

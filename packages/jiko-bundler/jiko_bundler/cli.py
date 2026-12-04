@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .bundler import BundleError, bundle_to_file
+from .bundler import bundle_to_file
+from .model import BundleError
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -14,7 +15,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Merge static Python modules into one readable file without a runtime loader."
     )
     parser.add_argument("entry", type=Path, help="Entry script (.py, .pyp, etc.)")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="Output source file")
+    parser.add_argument(
+        "-o", "--output", type=Path, required=True, help="Output source file"
+    )
     parser.add_argument(
         "-I",
         "--python-path",

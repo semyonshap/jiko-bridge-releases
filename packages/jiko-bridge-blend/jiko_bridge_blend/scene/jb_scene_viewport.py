@@ -1,14 +1,17 @@
 from pathlib import Path
-from typing import Optional, cast
+from typing import cast
 
 import bpy
+
 from jiko_bridge_blend.jb_types import JbData, JbSceneBase
 
 
 class JbSceneViewport(JbSceneBase):
     """Selection and view operations for the active scene."""
 
-    def _find_region(self, area_type: str) -> Optional[tuple[bpy.types.Area, bpy.types.Region]]:
+    def _find_region(
+        self, area_type: str
+    ) -> tuple[bpy.types.Area, bpy.types.Region] | None:
         ctx = self.source
         if not ctx.screen:
             return None
@@ -20,11 +23,11 @@ class JbSceneViewport(JbSceneBase):
         return None
 
     @property
-    def _outliner(self) -> Optional[tuple[bpy.types.Area, bpy.types.Region]]:
+    def _outliner(self) -> tuple[bpy.types.Area, bpy.types.Region] | None:
         return self._find_region("OUTLINER")
 
     @property
-    def _view_region(self) -> Optional[tuple[bpy.types.Area, bpy.types.Region]]:
+    def _view_region(self) -> tuple[bpy.types.Area, bpy.types.Region] | None:
         return self._find_region("VIEW_3D")
 
     def clear_selection(self) -> None:
@@ -48,7 +51,12 @@ class JbSceneViewport(JbSceneBase):
                 if selected:
                     for item in selected:
                         if isinstance(
-                            item, (bpy.types.Object, bpy.types.Collection, bpy.types.Material)
+                            item,
+                            (
+                                bpy.types.Object,
+                                bpy.types.Collection,
+                                bpy.types.Material,
+                            ),
                         ):
                             data.append(item)
 
@@ -70,7 +78,7 @@ class JbSceneViewport(JbSceneBase):
         """Move the view onto the geometry the scene currently shows."""
         bpy.ops.view3d.view_all()
 
-    def capture_viewport(self) -> Optional[str]:
+    def capture_viewport(self) -> str | None:
         """Save what the current view of the scene shows to a temporary image file."""
         scene = self.source.scene
         view = self._view_region

@@ -4,23 +4,31 @@ Inputs are parsed, never imported or executed. Unsupported module semantics
 are errors rather than silently replaced by a runtime module loader.
 """
 
-import ast
-import importlib.util
 import os
+<<<<<<< Updated upstream
 import symtable
 import tempfile
 import tokenize
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, NoReturn, TypeGuard
+from typing import NoReturn, TypeGuard
+=======
+from pathlib import Path
+from typing import Iterable
+>>>>>>> Stashed changes
 
-# AST visitors use visit_NodeName; graph state intentionally holds per-module metadata.
-# pylint: disable=invalid-name,too-many-instance-attributes,too-many-branches
+from .constants import ENTRY
+from .impl import Output, Source, resolve_all
+from .model import BundleError, BundleResult
+
+# pylint: disable=too-many-instance-attributes
 
 
-class BundleError(ValueError):
-    """An input cannot be safely represented as a flat source bundle."""
+class Builder:
+    """Runs the bundling pipeline over one entry file."""
 
+<<<<<<< Updated upstream
 
 @dataclass(frozen=True)
 class BundleResult:
@@ -136,7 +144,9 @@ class _ImportBlock:
                 else:
                     group = (module, level)
                     if group not in self.groups:
-                        statement = ast.ImportFrom(module=node.module, names=[], level=level)
+                        statement = ast.ImportFrom(
+                            module=node.module, names=[], level=level
+                        )
                         self.groups[group] = statement
                         self.statements.append(statement)
                     self.groups[group].names.append(alias)
@@ -163,28 +173,40 @@ class _FlattenModules(ast.NodeTransformer):
         while parts and target + "." + parts[0] in self.builder.modules:
             target += "." + parts.pop(0)
         if not parts or target not in self.builder.modules:
-            self.module.fail(node, "Local module objects cannot be used as runtime values.")
+            self.module.fail(
+                node, "Local module objects cannot be used as runtime values."
+            )
         if not isinstance(node.ctx, ast.Load):
-            self.module.fail(node, "Assignment through a local module alias is unsupported.")
+            self.module.fail(
+                node, "Assignment through a local module alias is unsupported."
+            )
         symbol = parts.pop(0)
         self.builder.identity(self.builder.modules[target], symbol)
         if symbol in self.module.shadowed:
-            self.module.fail(node, f"Flattened symbol {symbol!r} could capture a local binding.")
+            self.module.fail(
+                node, f"Flattened symbol {symbol!r} could capture a local binding."
+            )
         replacement: ast.expr = ast.Name(id=symbol, ctx=ast.Load())
         for attribute in parts:
-            replacement = ast.Attribute(value=replacement, attr=attribute, ctx=ast.Load())
+            replacement = ast.Attribute(
+                value=replacement, attr=attribute, ctx=ast.Load()
+            )
         return ast.copy_location(replacement, node)
 
     def visit_Name(self, node):
         """Module aliases may only occur as the root of an attribute access."""
         if node.id in self.module.aliases:
-            self.module.fail(node, "Local module objects cannot be passed around or inspected.")
+            self.module.fail(
+                node, "Local module objects cannot be passed around or inspected."
+            )
         if node.id == "__name__" and self.module.name != "__entry__":
             return ast.copy_location(ast.Constant(value=self.module.name), node)
         return node
 
 
 class _Builder:
+=======
+>>>>>>> Stashed changes
     def __init__(
         self,
         entry: str | Path,
@@ -194,13 +216,16 @@ class _Builder:
     ) -> None:
         self.entry = Path(entry).resolve()
         self.roots = tuple(
-            dict.fromkeys([Path(path).resolve() for path in search_paths] + [self.entry.parent])
+            dict.fromkeys(
+                [Path(path).resolve() for path in search_paths] + [self.entry.parent]
+            )
         )
         for root in self.roots:
             if not root.is_dir():
                 raise BundleError(f"Import root is not a directory: {root}")
         self.external = tuple(external)
         self.strip_docstrings = strip_docstrings
+<<<<<<< Updated upstream
         self.modules: dict[str, _Module] = {}
         self.paths: dict[Path, str] = {}
         self.futures: set[str] = set()
@@ -227,7 +252,9 @@ class _Builder:
         if name in self.modules:
             return self.modules[name]
         if path in self.paths:
-            raise BundleError(f"Source has two module names: {self.paths[path]}, {name}: {path}")
+            raise BundleError(
+                f"Source has two module names: {self.paths[path]}, {name}: {path}"
+            )
         try:
             with tokenize.open(path) as stream:
                 source = stream.read()
@@ -276,7 +303,9 @@ class _Builder:
         """Include a local dependency and its declarative package initializers."""
         path = self.locate(name)
         if path is None:
-            if any(name == item or name.startswith(item + ".") for item in self.external):
+            if any(
+                name == item or name.startswith(item + ".") for item in self.external
+            ):
                 return None
             # A missing submodule of a local package is almost always a typo.
             if "." in name and self.locate(name.split(".")[0]) is not None:
@@ -296,7 +325,8 @@ class _Builder:
             parent_module = self.load(parent, parent_path)
             for statement in parent_module.tree.body:
                 if not (
-                    _docstring(statement) or isinstance(statement, (ast.Import, ast.ImportFrom))
+                    _docstring(statement)
+                    or isinstance(statement, (ast.Import, ast.ImportFrom))
                 ):
                     parent_module.fail(
                         statement,
@@ -310,12 +340,18 @@ class _Builder:
         if not node.level:
             return node.module or ""
         package = (
-            module.name if module.path.name == "__init__.py" else module.name.rpartition(".")[0]
+            module.name
+            if module.path.name == "__init__.py"
+            else module.name.rpartition(".")[0]
         )
         if module.name == "__entry__" or not package:
-            module.fail(node, "Relative imports require a package module, not an entry script.")
+            module.fail(
+                node, "Relative imports require a package module, not an entry script."
+            )
         try:
-            return importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+            return importlib.util.resolve_name(
+                "." * node.level + (node.module or ""), package
+            )
         except ImportError as error:
             module.fail(node, str(error))
         raise AssertionError("unreachable")
@@ -335,7 +371,9 @@ class _Builder:
             for alias in node.names:
                 if self.locate(alias.name) is not None:
                     if not top_level:
-                        module.fail(node, "Local imports must be unconditional at module level.")
+                        module.fail(
+                            node, "Local imports must be unconditional at module level."
+                        )
                     self.dependency(module, alias.name, node)
                     bound = alias.asname or alias.name.split(".")[0]
                     target = alias.name if alias.asname else bound
@@ -349,22 +387,33 @@ class _Builder:
                     identity = alias.name if alias.asname else bound
                     self.bind(module, bound, ("external", identity), node)
             if top_level:
-                module.replacements[id(node)] = [ast.Import(names=retained)] if retained else []
+                module.replacements[id(node)] = (
+                    [ast.Import(names=retained)] if retained else []
+                )
             return
         if not isinstance(node, ast.ImportFrom):
             return
         if node.module == "__future__":
             if any(alias.name != "annotations" or alias.asname for alias in node.names):
-                module.fail(node, "Only 'from __future__ import annotations' is supported.")
+                module.fail(
+                    node, "Only 'from __future__ import annotations' is supported."
+                )
             self.futures.update(alias.name for alias in node.names)
             module.replacements[id(node)] = []
             return
         if any(alias.name == "*" for alias in node.names):
-            module.fail(node, "Wildcard imports are unsupported; list imported symbols explicitly.")
+            module.fail(
+                node,
+                "Wildcard imports are unsupported; list imported symbols explicitly.",
+            )
         base = self.base_name(module, node)
-        if all(self.locate(base + "." + alias.name) is not None for alias in node.names):
+        if all(
+            self.locate(base + "." + alias.name) is not None for alias in node.names
+        ):
             if not top_level:
-                module.fail(node, "Local imports must be unconditional at module level.")
+                module.fail(
+                    node, "Local imports must be unconditional at module level."
+                )
             for alias in node.names:
                 target = base + "." + alias.name
                 self.dependency(module, target, node)
@@ -388,7 +437,9 @@ class _Builder:
                     )
             return
         if not top_level:
-            module.fail(node, "Local imports must be unconditional and at module level.")
+            module.fail(
+                node, "Local imports must be unconditional and at module level."
+            )
         replacement: list[ast.stmt] = []
         for alias in node.names:
             if self.locate(base + "." + alias.name) is not None:
@@ -427,34 +478,46 @@ class _Builder:
                 "__loader__",
                 "__cached__",
             }:
-                module.fail(node, f"{node.id} depends on module identity and cannot be flattened.")
+                module.fail(
+                    node,
+                    f"{node.id} depends on module identity and cannot be flattened.",
+                )
             if isinstance(node, ast.Name) and node.id == "__name__":
                 if not isinstance(node.ctx, ast.Load):
                     module.fail(node, "Reassigning __name__ is unsupported.")
                 if module.name == "__entry__" and id(node) not in guarded_names:
-                    module.fail(node, "Entry __name__ requires a top-level __main__ guard.")
+                    module.fail(
+                        node, "Entry __name__ requires a top-level __main__ guard."
+                    )
             if isinstance(node, ast.Call):
                 function = node.func
                 if (
                     isinstance(function, ast.Name)
-                    and function.id in {"__import__", "exec", "eval", "globals", "locals"}
+                    and function.id
+                    in {"__import__", "exec", "eval", "globals", "locals"}
                 ) or (
                     isinstance(function, ast.Attribute)
                     and function.attr in {"import_module", "reload"}
                 ):
-                    module.fail(node, "Dynamic execution or namespace inspection unsupported")
+                    module.fail(
+                        node, "Dynamic execution or namespace inspection unsupported"
+                    )
         # A shared namespace must not capture globals that were unbound in another module.
         table = symtable.symtable(ast.unparse(module.tree), str(module.path), "exec")
         for symbol in table.get_symbols():
             if symbol.is_assigned() or symbol.is_namespace():
-                self.bind(module, symbol.get_name(), ("definition", module.name), module.tree)
+                self.bind(
+                    module, symbol.get_name(), ("definition", module.name), module.tree
+                )
             if (
                 symbol.is_imported()
                 and symbol.get_name() not in module.bindings
                 and symbol.get_name() not in module.aliases
                 and symbol.get_name() not in self.futures
             ):
-                module.fail(module.tree, "Conditional module-level imports are unsupported.")
+                module.fail(
+                    module.tree, "Conditional module-level imports are unsupported."
+                )
         for alias in module.aliases:
             if alias in module.bindings:
                 module.fail(module.tree, f"Local module alias {alias!r} is rebound.")
@@ -465,7 +528,10 @@ class _Builder:
                     if not symbol.is_global() and symbol.is_local():
                         module.shadowed.add(symbol.get_name())
                     if symbol.get_name() in module.aliases and not symbol.is_global():
-                        module.fail(module.tree, f"Module alias {symbol.get_name()!r} is shadowed.")
+                        module.fail(
+                            module.tree,
+                            f"Module alias {symbol.get_name()!r} is shadowed.",
+                        )
                 check_aliases(child)
 
         check_aliases(table)
@@ -476,10 +542,15 @@ class _Builder:
                 and isinstance(node.value, ast.Name)
                 and module.bindings.get(node.value.id) == ("external", "sys")
             ):
-                module.fail(node, "sys.modules is unavailable for flattened local modules.")
+                module.fail(
+                    node, "sys.modules is unavailable for flattened local modules."
+                )
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if any(alias + "." in node.value for alias in module.aliases):
-                    module.fail(node, "String references to local module aliases are unsupported.")
+                    module.fail(
+                        node,
+                        "String references to local module aliases are unsupported.",
+                    )
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 origin = module.bindings.get(node.func.id)
                 if (
@@ -496,13 +567,19 @@ class _Builder:
                         "builtins.locals",
                     }
                 ):
-                    module.fail(node, "Aliased dynamic imports/namespace inspection unsupported")
+                    module.fail(
+                        node, "Aliased dynamic imports/namespace inspection unsupported"
+                    )
             if isinstance(node, ast.Global):
                 for name in node.names:
                     if name not in module.bindings:
-                        module.fail(node, f"Declare global {name!r} at module level first.")
+                        module.fail(
+                            node, f"Declare global {name!r} at module level first."
+                        )
         if ("external", "sys.modules") in module.bindings.values():
-            module.fail(module.tree, "Importing sys.modules is unsupported in a flat bundle.")
+            module.fail(
+                module.tree, "Importing sys.modules is unsupported in a flat bundle."
+            )
 
     def order(self) -> list[_Module]:
         """Topologically sort dependencies, reporting the full cycle on failure."""
@@ -512,7 +589,9 @@ class _Builder:
 
         def visit(name):
             if name in active:
-                raise BundleError("Circular local imports: " + " -> ".join([*active, name]))
+                raise BundleError(
+                    "Circular local imports: " + " -> ".join([*active, name])
+                )
             if name in done:
                 return
             active.append(name)
@@ -536,7 +615,9 @@ class _Builder:
             raise BundleError(f"Circular re-export: {module.name}.{name}")
         binding = module.bindings.get(name)
         if binding is None:
-            raise BundleError(f"{module.path}: Imported symbol {name!r} is not statically defined.")
+            raise BundleError(
+                f"{module.path}: Imported symbol {name!r} is not statically defined."
+            )
         kind, value = binding
         if kind == "local":
             target, symbol = value.split(":")
@@ -573,7 +654,9 @@ class _Builder:
                 check(child, module)
 
         for module in ordered:
-            table = symtable.symtable(ast.unparse(module.tree), str(module.path), "exec")
+            table = symtable.symtable(
+                ast.unparse(module.tree), str(module.path), "exec"
+            )
             check(table, module)
 
     def build(self) -> BundleResult:
@@ -581,7 +664,9 @@ class _Builder:
         self.load("__entry__", self.entry)
         ordered = self.order()
         self.validate_bindings(ordered)
-        chunks = ["# Generated by jiko-bundler. Edit the source files, not this bundle."]
+        chunks = [
+            "# Generated by jiko-bundler. Edit the source files, not this bundle."
+        ]
         imports = _ImportBlock()
         for module in ordered:
             body = [
@@ -634,6 +719,17 @@ def bundle(
     not found there remain external. See README for the supported Python subset.
     """
     return _Builder(entry, search_paths, external, strip_docstrings).build()
+=======
+
+    def build(self) -> BundleResult:
+        """Load the entry, resolve imports, validate the graph and render the bundle."""
+        source = Source(self.roots, self.external)
+        source.load(ENTRY, self.entry)
+        resolve_all(source)
+        return Output(source, self.strip_docstrings).build(
+            list(source.modules.values()), self.entry
+        )
+>>>>>>> Stashed changes
 
 
 def bundle_to_file(
@@ -644,32 +740,17 @@ def bundle_to_file(
     external: Iterable[str] = (),
     strip_docstrings: bool = False,
 ) -> BundleResult:
-    """Build and atomically replace output; never overwrite any input module."""
-    result = bundle(
-        entry,
-        search_paths=search_paths,
-        external=external,
-        strip_docstrings=strip_docstrings,
-    )
+    """Bundle an entry script and atomically replace the output file.
+
+    Only explicit import roots and the entry's directory are searched. Imports
+    not found there remain external, and no input module is ever overwritten.
+    """
+    result = Builder(entry, search_paths, external, strip_docstrings).build()
     destination = Path(output).resolve()
     if destination in result.modules:
         raise BundleError(f"Output would overwrite an input source: {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            newline="\n",
-            dir=destination.parent,
-            prefix=destination.name + ".",
-            suffix=".tmp",
-            delete=False,
-        ) as stream:
-            temporary = Path(stream.name)
-            stream.write(result.source)
-        os.replace(temporary, destination)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    temporary = destination.with_name(destination.name + ".tmp")
+    temporary.write_text(result.source, encoding="utf-8", newline="\n")
+    os.replace(temporary, destination)
     return result

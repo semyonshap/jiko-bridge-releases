@@ -2,6 +2,7 @@
 
 import hou
 from hutil.Qt import QtWidgets
+
 from jiko_bridge_houdini.jb_settings import JbSettings
 
 EXPORT_FORMATS = ("fbx", "abc")

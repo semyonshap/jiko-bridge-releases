@@ -1,7 +1,9 @@
 from pathlib import Path
 
 import hou
+
 from jiko_bridge_client import AssetModel
+
 from jiko_bridge_houdini.jb_types import JbContainer, JbSource
 from jiko_bridge_houdini.jb_utils import source_path
 from jiko_bridge_houdini.materials.jb_material_importer import JbMaterialImporter
@@ -38,18 +40,24 @@ class JbScene(JbSceneFile):
         else:
             with self.temp_source(debug=False) as stage:
                 if not self.import_file(file):
-                    self.logger.warning("No objects imported for file: %s", file.filepath)
+                    self.logger.warning(
+                        "No objects imported for file: %s", file.filepath
+                    )
                     return
                 root = self.usd_scene.container_root(target)
                 geometry = self._save_geometry(stage, target)
                 if geometry:
-                    self._reference(target, geometry, self.usd_scene.geometry_path(root))
+                    self._reference(
+                        target, geometry, self.usd_scene.geometry_path(root)
+                    )
                 cameras = self._save_cameras(target)
                 if cameras:
                     self._reference(target, cameras, f"{root}/cameras")
                 return
         self._reference(
-            target, path, self.usd_scene.geometry_path(self.usd_scene.container_root(target))
+            target,
+            path,
+            self.usd_scene.geometry_path(self.usd_scene.container_root(target)),
         )
 
     def export_with_temp(self, _src, _ext):

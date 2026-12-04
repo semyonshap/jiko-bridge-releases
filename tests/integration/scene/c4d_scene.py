@@ -2,14 +2,15 @@ import importlib.machinery
 import importlib.util
 import os
 import sys
-from typing import Optional
 
 import c4d
 
 from tests.integration.scene.base_scene import BaseScene
 
 PLUGIN_MODULE = "jiko_bridge_c4d"
-PLUGIN_BUNDLE = os.path.join(os.environ.get("g_additionalModulePath", ""), f"{PLUGIN_MODULE}.pyp")
+PLUGIN_BUNDLE = os.path.join(
+    os.environ.get("g_additionalModulePath", ""), f"{PLUGIN_MODULE}.pyp"
+)
 
 
 class Scene(BaseScene):
@@ -41,7 +42,7 @@ class Scene(BaseScene):
             ops = self.import_plugin()
         except ImportError as e:
             raise RuntimeError("jiko_bridge operator should be registered") from e
-        commands = getattr(ops, "JbCommands")(self.source, settings)
+        commands = ops.JbCommands(self.source, settings)
         handlers = {
             "import": commands.asset_import.import_assets,
             "export": commands.asset_export.export_asset,
@@ -91,7 +92,7 @@ class Scene(BaseScene):
             mat = mat.GetNext()
         return materials
 
-    def find_container_by_name(self, name: str) -> Optional[c4d.BaseObject]:
+    def find_container_by_name(self, name: str) -> c4d.BaseObject | None:
         return self._source.SearchObject(name)
 
     def select_objects(self, objects: list[c4d.BaseObject]) -> None:
@@ -136,8 +137,10 @@ class Scene(BaseScene):
             obj = obj.GetNext()
         return result
 
-    def save_document(self, filename: str) -> Optional[str]:
-        logs_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "logs"))
+    def save_document(self, filename: str) -> str | None:
+        logs_dir = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "..", "logs")
+        )
         os.makedirs(logs_dir, exist_ok=True)
 
         if not filename.lower().endswith(".c4d"):
@@ -158,7 +161,7 @@ class Scene(BaseScene):
         return path
 
     # pylint: disable=duplicate-code
-    def find_material_by_name(self, name: str) -> Optional[c4d.BaseMaterial]:
+    def find_material_by_name(self, name: str) -> c4d.BaseMaterial | None:
         mat = self.source.GetFirstMaterial()
         while mat:
             if mat.GetName() == name:
@@ -166,7 +169,9 @@ class Scene(BaseScene):
             mat = mat.GetNext()
         return None
 
-    def apply_material_to_object(self, obj: c4d.BaseObject, material: c4d.BaseMaterial) -> bool:
+    def apply_material_to_object(
+        self, obj: c4d.BaseObject, material: c4d.BaseMaterial
+    ) -> bool:
         tag = c4d.BaseTag(c4d.Ttexture)
         tag[c4d.TEXTURETAG_MATERIAL] = material
         obj.InsertTag(tag)

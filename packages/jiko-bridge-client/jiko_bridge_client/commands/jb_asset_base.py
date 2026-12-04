@@ -2,7 +2,7 @@
 
 from abc import ABC
 from logging import Logger
-from typing import Generic, Optional
+from typing import Generic
 
 from ..api import JbAPI
 from ..contracts.jb_scene import (
@@ -25,7 +25,9 @@ class JbAssetBase(
 ):
     """Holds the collaborators every asset command of a DCC plugin needs."""
 
-    scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
+    scene_class: type[
+        JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+    ]
     settings_class: type[JbSettingsABC[JbSourceT]]
 
     def __init__(
@@ -44,7 +46,7 @@ class JbAssetBase(
         """Logger of the concrete plugin module, so log lines stay traceable."""
         return get_logger(type(self).__module__)
 
-    def selected_asset(self) -> Optional[AssetModel]:
+    def selected_asset(self) -> AssetModel | None:
         """Return the asset the current scene selection stands for, if any."""
         for item in self.scene.get_selection():
             asset = self.scene.read_asset(item)

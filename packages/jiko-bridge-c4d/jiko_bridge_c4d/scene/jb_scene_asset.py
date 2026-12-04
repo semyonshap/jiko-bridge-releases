@@ -1,17 +1,22 @@
 """The asset a container or object of a scene stands for."""
 
 import os
-from typing import Optional
 
 import c4d
+<<<<<<< Updated upstream
+=======
+
 from jiko_bridge_c4d.scene.jb_scene_objects import JbSceneObjects
+>>>>>>> Stashed changes
 from jiko_bridge_client import AssetModel
+
+from jiko_bridge_c4d.scene.jb_scene_objects import JbSceneObjects
 
 
 class JbSceneAsset(JbSceneObjects):
     """Reading and writing the asset of a container."""
 
-    def asset_of(self, data) -> Optional[AssetModel]:
+    def asset_of(self, data) -> AssetModel | None:
         """The asset stored on this exact container or object, read off its user data."""
         fields: dict = {}
 
@@ -26,7 +31,7 @@ class JbSceneAsset(JbSceneObjects):
             fields.get("vaultName"),
         )
 
-    def read_asset(self, data) -> Optional[AssetModel]:
+    def read_asset(self, data) -> AssetModel | None:
         container = self.get_container_from_data(data)
         return self.asset_of(container) if container is not None else None
 

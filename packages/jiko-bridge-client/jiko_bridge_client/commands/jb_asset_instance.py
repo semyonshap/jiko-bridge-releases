@@ -7,7 +7,9 @@ from .jb_asset_base import JbAssetBase
 from .jb_asset_importer import JbAssetImporterABC
 
 
-class JbAssetInstanceABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetInstanceABC(
+    JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Base class for the instance command holding the shared instance workflow.
 
     The active asset is instanced at the project root when nothing is selected,

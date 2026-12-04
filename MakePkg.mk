@@ -4,14 +4,11 @@ PKG_PATHS := $(patsubst %/pyproject.toml,%,$(wildcard packages/*/pyproject.toml)
 
 PKG_PACKAGE_TARGETS := $(foreach mk,$(wildcard packages/*/package.mk),package-$(notdir $(dir $(mk))))
 
-.PHONY: pkg pkg-install pkg-package pkg-package-c4d pkg-package-blend pkg-package-houdini $(PKG_PACKAGE_TARGETS)
-
-pkg-install: ## Install every package in packages/ into the venv (editable)
-	$(PIP) install $(foreach pkg,$(PKG_PATHS),-e $(pkg))
-
+.PHONY: pkg pkg-package pkg-package-c4d pkg-package-blend pkg-package-houdini $(PKG_PACKAGE_TARGETS)
 
 pkg-c4d: ## Bundle the Cinema 4D plugin
-	$(PYTHON) packages/jiko-bundler/bundle.py packages/jiko-bridge-c4d/jiko_bridge_c4d/entry.py \
+	uv run packages/jiko-bundler/bundle.py \
+		packages/jiko-bridge-c4d/jiko_bridge_c4d/__init__.py \
 		-I packages/jiko-bridge-c4d \
 		-I packages/jiko-bridge-client \
 		--external c4d \
@@ -19,7 +16,12 @@ pkg-c4d: ## Bundle the Cinema 4D plugin
 		-o out/cinema4d/jiko_bridge_c4d.pyp
 
 pkg-blend: ## Bundle the Blender addon
-	$(PYTHON) packages/jiko-bundler/bundle.py packages/jiko-bridge-blend/jiko_bridge_blend/entry.py \
+<<<<<<< Updated upstream
+	$(PYTHON) -m jiko_bundler \
+=======
+	uv run packages/jiko-bundler/bundle.py \
+>>>>>>> Stashed changes
+		packages/jiko-bridge-blend/jiko_bridge_blend/__init__.py \
 		-I packages/jiko-bridge-blend \
 		-I packages/jiko-bridge-client \
 		--external bpy \
@@ -29,8 +31,12 @@ pkg-blend: ## Bundle the Blender addon
 		-o out/blender/jiko_bridge_blend.py
 
 pkg-houdini: ## Bundle the Houdini HDA PythonModule
-	$(PYTHON) packages/jiko-bundler/bundle.py \
-		packages/jiko-bridge-houdini/jiko_bridge_houdini/entry.py \
+<<<<<<< Updated upstream
+	$(PYTHON) -m jiko_bundler \
+=======
+	uv run packages/jiko-bundler/bundle.py \
+>>>>>>> Stashed changes
+		packages/jiko-bridge-houdini/jiko_bridge_houdini/__init__.py \
 		-I packages/jiko-bridge-houdini \
 		-I packages/jiko-bridge-client \
 		-I packages/jiko-bridge-usd \

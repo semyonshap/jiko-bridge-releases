@@ -1,6 +1,7 @@
 """USD scene base: the host object and the units it is authored in."""
 
 from jiko_bridge_client import AssetModel, JbSettingsABC
+
 from jiko_bridge_usd.jb_types import JbContainer
 from jiko_bridge_usd.jb_types import JbSceneBase as JbSceneContract
 
@@ -11,7 +12,11 @@ class JbSceneBase(JbSceneContract):
     _containers: dict[AssetModel, JbContainer]
 
     def __init__(
-        self, source, settings: JbSettingsABC, up_axis: str = "Y", meters_per_unit: float = 1.0
+        self,
+        source,
+        settings: JbSettingsABC,
+        up_axis: str = "Y",
+        meters_per_unit: float = 1.0,
     ):
         self._source = source
         self._up_axis = up_axis

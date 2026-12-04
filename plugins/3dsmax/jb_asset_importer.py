@@ -29,9 +29,9 @@ class JB_AssetImporter:
     def _create_model(self, asset):
         ext = asset.ext
 
-        if ext == '.fbx':
+        if ext == ".fbx":
             return self._import_fbx(asset.asset_path)
-        elif ext == '.abc':
+        elif ext == ".abc":
             return self._import_alembic(asset.asset_path)
         else:
             print(f"Unsupported file type: {ext}")

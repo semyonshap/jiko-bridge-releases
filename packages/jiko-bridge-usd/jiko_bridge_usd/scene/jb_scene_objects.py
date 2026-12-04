@@ -3,6 +3,8 @@
 import os
 from typing import TypeGuard
 
+from pxr import Sdf, Tf, Usd, UsdGeom
+
 from jiko_bridge_usd.jb_types import (
     JbContainer,
     JbData,
@@ -10,7 +12,6 @@ from jiko_bridge_usd.jb_types import (
     JbObject,
 )
 from jiko_bridge_usd.scene.jb_scene_base import JbSceneBase
-from pxr import Sdf, Tf, Usd, UsdGeom
 
 
 class JbSceneObjects(JbSceneBase):
@@ -92,7 +93,9 @@ class JbSceneObjects(JbSceneBase):
         path = obj.GetPath()
         stage = obj.GetStage()
         layers = set(stage.GetLayerStack())
-        layer = next((spec.layer for spec in obj.GetPrimStack() if spec.layer in layers), None)
+        layer = next(
+            (spec.layer for spec in obj.GetPrimStack() if spec.layer in layers), None
+        )
         if layer is None:
             self.logger.warning("Cannot rename %s to %s", path, name)
             return
@@ -132,7 +135,11 @@ class JbSceneObjects(JbSceneBase):
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
         """The selected material sockets, which are the materials of the scene."""
-        return [obj for obj in objects if isinstance(obj, JbObject) and obj and obj.IsA("Material")]
+        return [
+            obj
+            for obj in objects
+            if isinstance(obj, JbObject) and obj and obj.IsA("Material")
+        ]
 
     @staticmethod
     def subsets(obj: Usd.Prim) -> list[Usd.Prim]:
@@ -141,4 +148,4 @@ class JbSceneObjects(JbSceneBase):
 
     def get_parent(self, _obj: JbData) -> None:
         """Prims of a layer are authored flat, so an object has no parent there."""
-        return None
+        return

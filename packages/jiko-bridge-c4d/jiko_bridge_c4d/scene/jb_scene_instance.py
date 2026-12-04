@@ -1,6 +1,6 @@
-from typing import List
 
 import c4d
+
 from jiko_bridge_c4d.jb_types import JbObject
 from jiko_bridge_c4d.scene.jb_scene_container import JbSceneContainer
 
@@ -33,10 +33,13 @@ class JbSceneInstance(JbSceneContainer):
         self.copy_asset(container, instance)
         return instance
 
-    def get_names_from_placeholder(self, obj) -> List[str]:
+    def get_names_from_placeholder(self, obj) -> list[str]:
         names = set()
 
-        if not obj.IsInstanceOf(c4d.Opolygon) and obj.GetType() != c4d.Oalembicgenerator:
+        if (
+            not obj.IsInstanceOf(c4d.Opolygon)
+            and obj.GetType() != c4d.Oalembicgenerator
+        ):
             return []
 
         if obj.IsInstanceOf(c4d.Opolygon) and obj.GetPointCount() != 4:
@@ -45,10 +48,18 @@ class JbSceneInstance(JbSceneContainer):
         alembic = obj.GetType() == c4d.Oalembicgenerator
 
         for tag in obj.GetTags():
-            tag_type = tag.GetDataInstance()[c4d.ALEMBIC_REALTAG_TYPE] if alembic else tag.GetType()
+            tag_type = (
+                tag.GetDataInstance()[c4d.ALEMBIC_REALTAG_TYPE]
+                if alembic
+                else tag.GetType()
+            )
 
             if tag_type == c4d.Ttexture:
-                material = tag[c4d.TEXTURETAG_MATERIAL] if tag.GetType() == c4d.Ttexture else None
+                material = (
+                    tag[c4d.TEXTURETAG_MATERIAL]
+                    if tag.GetType() == c4d.Ttexture
+                    else None
+                )
                 if material:
                     names.add(material.GetName())
 

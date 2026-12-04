@@ -3,7 +3,7 @@ import json
 import logging
 import os
 import urllib.error
-from typing import Any, Optional
+from typing import Any
 
 JB_ENV = os.getenv("JB_ENV", "production")
 
@@ -55,7 +55,11 @@ def _pretty(value: Any) -> str:
 def _error_body(error: BaseException) -> str:
     """Best-effort read of an HTTP error response body."""
     try:
-        return getattr(error, "read")().decode(errors="replace").strip() or "-"
+<<<<<<< Updated upstream
+        return error.read().decode(errors="replace").strip() or "-"
+=======
+        return error.read().decode(errors="replace").strip() or "-"  # type: ignore[attr-defined]
+>>>>>>> Stashed changes
     except (AttributeError, OSError):
         return "-"
 
@@ -64,9 +68,9 @@ def log_http(
     logger: logging.Logger,
     method: str,
     endpoint: str,
-    payload: Optional[dict] = None,
-    response: Optional[dict] = None,
-    error: Optional[BaseException] = None,
+    payload: dict | None = None,
+    response: dict | None = None,
+    error: BaseException | None = None,
 ) -> None:
     """Log one HTTP exchange: what was sent, then the reply or the failure."""
     sent = f"{method} {endpoint}"

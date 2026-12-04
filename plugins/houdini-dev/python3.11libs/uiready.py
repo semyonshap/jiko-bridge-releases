@@ -10,6 +10,6 @@ for name in ("jiko-bridge-houdini", "jiko-bridge-usd", "jiko-bridge-client"):
     if os.path.isdir(path) and path not in sys.path:
         sys.path.insert(0, path)
 
-import jiko_bridge_houdini
+from jiko_bridge_houdini.jb_shortcuts import register_shortcuts
 
-jiko_bridge_houdini.register_shortcuts()
+register_shortcuts()

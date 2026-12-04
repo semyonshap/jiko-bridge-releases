@@ -29,7 +29,9 @@ class JbAssetExporter(JbAssetExporterBase):
 
     def export_message(self):
         """Reserved by the common DCC interface."""
-        self.logger.warning("Houdini JbAssetExporter.export_message is not implemented.")
+        self.logger.warning(
+            "Houdini JbAssetExporter.export_message is not implemented."
+        )
 
     def _collect_data(self):
         """Reserved by the common DCC interface."""
@@ -41,7 +43,9 @@ class JbAssetExporter(JbAssetExporterBase):
 
     def _create_new_asset(self, objects):
         """Reserved by the common DCC interface."""
-        self.logger.warning("Houdini JbAssetExporter._create_new_asset is not implemented.")
+        self.logger.warning(
+            "Houdini JbAssetExporter._create_new_asset is not implemented."
+        )
 
 
 class JbAssetPreview(JbAssetPreviewBase):
@@ -74,9 +78,9 @@ class JbAssetSolo(JbAssetSoloBase):
 class JbCommands:
     """Single entry point of the plugin: the commands the UI calls."""
 
-    def __init__(self, source: JbSource):
+    def __init__(self, source: JbSource, settings: JbSettings | None = None):
         self.source = source
-        self.settings = JbSettings(source)
+        self.settings = JbSettings(source) if settings is None else settings
         self.asset_import = JbAssetImporter(source, self.settings)
         self.asset_export = JbAssetExporter(source, self.settings)
         self.asset_preview = JbAssetPreview(source, self.settings)

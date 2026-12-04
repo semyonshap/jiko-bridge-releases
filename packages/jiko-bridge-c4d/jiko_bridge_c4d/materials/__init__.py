@@ -4,8 +4,8 @@ from jiko_bridge_c4d.materials.jb_redshift_node_material import JbRedshiftNodeMa
 from jiko_bridge_c4d.materials.jb_standard_node_material import JbStandardNodeMaterial
 
 __all__ = [
+    "JbArnoldNodeMaterial",
     "JbBaseNodeMaterial",
     "JbRedshiftNodeMaterial",
-    "JbArnoldNodeMaterial",
     "JbStandardNodeMaterial",
 ]

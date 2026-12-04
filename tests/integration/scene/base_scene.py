@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 
 class BaseScene(ABC):
@@ -22,7 +22,7 @@ class BaseScene(ABC):
         return plugin.AssetModel, plugin.AssetFile
 
     @abstractmethod
-    def call_command(self, operator: str, settings: Optional[Any] = None) -> Any:
+    def call_command(self, operator: str, settings: Any | None = None) -> Any:
         """Call a Jiko Bridge operator in the current scene context."""
         raise NotImplementedError
 
@@ -37,7 +37,7 @@ class BaseScene(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def create_scene_object(self, name: str, parent: Optional[Any] = None) -> Any:
+    def create_scene_object(self, name: str, parent: Any | None = None) -> Any:
         """Create a new object in the scene."""
         raise NotImplementedError
 
@@ -52,21 +52,21 @@ class BaseScene(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def find_container_by_name(self, name: str) -> Optional[Any]:
+    def find_container_by_name(self, name: str) -> Any | None:
         """Find a scene container by name."""
         raise NotImplementedError
 
-    def find_container_by_asset(self, asset: Any) -> Optional[Any]:
+    def find_container_by_asset(self, asset: Any) -> Any | None:
         "Find scene container by asset model"
         name = f"Asset_{asset.pack_name}_{asset.asset_name}"
         return self.find_container_by_name(name)
 
     @abstractmethod
-    def find_material_by_name(self, name: str) -> Optional[Any]:
+    def find_material_by_name(self, name: str) -> Any | None:
         """Find material in the current scene by name."""
         raise NotImplementedError
 
-    def find_material_by_asset(self, asset: Any) -> Optional[Any]:
+    def find_material_by_asset(self, asset: Any) -> Any | None:
         "Find material by asset model"
         name = asset.scene_key
         return self.find_material_by_name(name)
@@ -82,7 +82,7 @@ class BaseScene(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_hierarchy(self, container: Any) -> dict[str, Optional[str]]:
+    def get_hierarchy(self, container: Any) -> dict[str, str | None]:
         """Return a parent map for objects inside the given container."""
         raise NotImplementedError
 
@@ -92,7 +92,7 @@ class BaseScene(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def save_document(self, filename: str) -> Optional[str]:
+    def save_document(self, filename: str) -> str | None:
         """Save the current document or scene file."""
         raise NotImplementedError
 

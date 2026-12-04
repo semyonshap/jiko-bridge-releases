@@ -1,6 +1,6 @@
 """Asset import workflow shared by every Jiko Bridge DCC plugin."""
 
-from typing import List, Optional, cast
+from typing import cast
 
 from ..contracts.jb_scene import JbContainerT, JbMaterialT, JbMatrixT, JbObjectT
 from ..contracts.jb_settings import JbSettingsABC, JbSourceT
@@ -9,7 +9,9 @@ from ..models import AssetFile, AssetModel
 from .jb_asset_base import JbAssetBase
 
 
-class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
+class JbAssetImporterABC(
+    JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
+):
     """Base class for asset importers holding the shared import workflow."""
 
     def __init__(
@@ -45,10 +47,12 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
     def import_message(self) -> str:
         """Return a confirmation message based on the current selection."""
         materials, containers = self._collect_data()
-        items: list[Optional[AssetModel] | str] = []
+        items: list[AssetModel | None | str] = []
         if materials:
             header = "Import assets for materials?"
-            items = [self.materials.get_material_name(material) for material in materials]
+            items = [
+                self.materials.get_material_name(material) for material in materials
+            ]
         elif containers:
             header = "Reimport assets?"
             items = [self.scene.read_asset(container) for container in containers]
@@ -60,13 +64,15 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         self, objects: list[JbObjectT] | None = None
     ) -> tuple[list[JbMaterialT], list[JbContainerT]]:
         if objects is None:
-            objects = cast(List[JbObjectT], self.scene.get_selection())
+            objects = cast(list[JbObjectT], self.scene.get_selection())
         return (
             self.scene.get_materials_from_objects(objects),
             self.scene.get_containers_from_objects(objects),
         )
 
-    def _collect_assets(self, objects: list[JbObjectT] | None = None) -> list[AssetModel]:
+    def _collect_assets(
+        self, objects: list[JbObjectT] | None = None
+    ) -> list[AssetModel]:
         assets: list[AssetModel] = []
         materials, containers = self._collect_data(objects)
         if materials:
@@ -110,7 +116,9 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
             self.scene.clear_container(container)
         self._import_container(asset, files)
 
-    def _import_container(self, asset: AssetModel, files: list[AssetFile]) -> JbContainerT:
+    def _import_container(
+        self, asset: AssetModel, files: list[AssetFile]
+    ) -> JbContainerT:
         """Create the container of an asset, load its files and resolve its placeholders."""
         container = self.scene.create_container(asset, files[0])
         for file in files:
@@ -132,8 +140,10 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
 
     def _convert_container(self, container: JbContainerT) -> None:
         """Replace the placeholders of one container, importing what they ask for."""
-        objects = cast(List[JbObjectT], self.scene.walk([container]))
-        placeholders = [(obj, self.scene.get_names_from_placeholder(obj)) for obj in objects]
+        objects = cast(list[JbObjectT], self.scene.walk([container]))
+        placeholders = [
+            (obj, self.scene.get_names_from_placeholder(obj)) for obj in objects
+        ]
         for obj, names in placeholders:
             if not names:
                 continue
@@ -148,7 +158,10 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         self.scene.cleanup_container(container)
         if self.settings.get_import_with_materials():
             for asset in self._collect_assets(objects):
-                if self.settings.get_override() or self._resolve_container(asset) is None:
+                if (
+                    self.settings.get_override()
+                    or self._resolve_container(asset) is None
+                ):
                     self._import_asset(asset)
 
     def _resolve_asset(self, name: str, search: bool = True) -> AssetModel | None:
@@ -184,7 +197,9 @@ class JbAssetImporterABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjec
         if self.settings.get_override() or self._resolve_container(asset_model) is None:
             self._import_asset(asset_model)
         asset_container = self._containers.get(asset_model.scene_key)
-        if asset_container is None or self.scene.is_equal_container(asset_container, container):
+        if asset_container is None or self.scene.is_equal_container(
+            asset_container, container
+        ):
             return
         self.scene.create_instance(
             asset_container,

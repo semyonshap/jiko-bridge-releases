@@ -1,7 +1,7 @@
 import json
 import os
 import urllib.request
-from typing import Any, Dict, Optional
+from typing import Any
 
 from jb_asset_model import AssetModel
 
@@ -14,7 +14,7 @@ class JB_API:
         self.port = port
         self.base_url = f"http://{host}:{port}"
 
-    def _make_request(self, endpoint: str) -> Optional[Dict[str, Any]]:
+    def _make_request(self, endpoint: str) -> dict[str, Any] | None:
         """Выполняет HTTP запрос к серверу"""
         try:
             url = f"{self.base_url}{endpoint}"
@@ -23,7 +23,7 @@ class JB_API:
 
             with urllib.request.urlopen(request, timeout=5) as response:
                 if response.getcode() == 200:
-                    data = response.read().decode('utf-8')
+                    data = response.read().decode("utf-8")
                     return json.loads(data)
                 else:
                     print(f"HTTP Error: {response.getcode()}")
@@ -33,19 +33,19 @@ class JB_API:
             print(f"Unexpected error: {e}")
             return None
 
-    def get_server_status(self) -> Optional[Dict[str, Any]]:
+    def get_server_status(self) -> dict[str, Any] | None:
         """Получает статус сервера"""
         return self._make_request("/status")
 
-    def get_active_asset(self) -> Optional[AssetModel]:
+    def get_active_asset(self) -> AssetModel | None:
         """Получает информацию об активном ассете"""
         request = self._make_request("/active-asset")
         data = request.get("data", None)
 
         if data:
-            asset_path = data.get('file_path', '')
-            asset_name = data.get('name', '')
-            pack_name = data.get('pack_name', '')
+            asset_path = data.get("file_path", "")
+            asset_name = data.get("name", "")
+            pack_name = data.get("pack_name", "")
 
             if asset_path and os.path.exists(asset_path) and asset_name and pack_name:
                 asset = AssetModel(

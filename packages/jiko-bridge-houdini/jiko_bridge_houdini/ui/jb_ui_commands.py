@@ -2,6 +2,7 @@
 
 import hou
 import radialmenu
+
 from jiko_bridge_houdini.jb_commands import JbCommands
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.ui.jb_ui_settings import JbUiSettings

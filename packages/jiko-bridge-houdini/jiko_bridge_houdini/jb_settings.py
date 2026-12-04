@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hou
+
 from jiko_bridge_client import get_logger
+
 from jiko_bridge_houdini.jb_types import JbSettingsBase, JbSource
 from jiko_bridge_houdini.jb_utils import absolute_path
 
@@ -12,7 +14,7 @@ SESSION_KEY = "jiko_bridge"
 
 def _session():
     """Session module of the current hip, which the Houdini stubs do not declare."""
-    return getattr(hou, "session")
+    return hou.session
 
 
 class JbSettings(JbSettingsBase):

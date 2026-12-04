@@ -2,10 +2,13 @@
 
 import os
 
+from pxr import Sdf, Tf, Usd, UsdGeom
+
 from jiko_bridge_client import AssetModel
+from pxr import Sdf, Tf, Usd, UsdGeom
+
 from jiko_bridge_usd.jb_types import JbContainer, JbObject
 from jiko_bridge_usd.scene.jb_scene_asset import JbSceneAsset
-from pxr import Sdf, Tf, Usd, UsdGeom
 
 
 class JbSceneContainer(JbSceneAsset):
@@ -74,7 +77,9 @@ class JbSceneContainer(JbSceneAsset):
                 reference = next((item for item in applied if item.assetPath), None)
                 if reference is None:
                     continue
-                layer = Sdf.Layer.FindOrOpenRelativeToLayer(spec.layer, reference.assetPath)
+                layer = Sdf.Layer.FindOrOpenRelativeToLayer(
+                    spec.layer, reference.assetPath
+                )
                 if layer is not None:
                     return Usd.Stage.Open(layer)
                 break
@@ -96,7 +101,9 @@ class JbSceneContainer(JbSceneAsset):
     def bind_materials(self, container: JbContainer) -> None:
         """Point every placeholder material of one container at the material it names."""
         root = self.container_root(container)
-        identity = os.path.normcase(os.path.abspath(container.GetRootLayer().identifier))
+        identity = os.path.normcase(
+            os.path.abspath(container.GetRootLayer().identifier)
+        )
         scope = container.GetPrimAtPath(f"{root}/materials")
         if not scope:
             return
@@ -109,7 +116,9 @@ class JbSceneContainer(JbSceneAsset):
             path = self.asset_cache_file(material)
             if not path or os.path.normcase(os.path.abspath(path)) == identity:
                 continue
-            source_file = os.path.join(os.path.dirname(path), "mtl.usd").replace("\\", "/")
+            source_file = os.path.join(os.path.dirname(path), "mtl.usd").replace(
+                "\\", "/"
+            )
             if not os.path.isfile(source_file):
                 continue
 

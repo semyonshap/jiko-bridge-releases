@@ -1,6 +1,7 @@
 """Settings dialog of the Cinema 4D plugin."""
 
 import c4d
+
 from jiko_bridge_c4d.jb_settings import COMBO_OPTIONS_EXPORT_FORMAT, JbSettings
 
 IDC_SETTINGS_COMBO = 3001
@@ -28,10 +29,18 @@ class JbUiSettings(c4d.gui.GeDialog):
         self.GroupBorderSpace(10, 10, 10, 10)
 
         self.AddCheckbox(
-            IDC_SETTINGS_IMPORT_WITH_MATERIALS, c4d.BFH_LEFT, 0, 0, name="Import with materials"
+            IDC_SETTINGS_IMPORT_WITH_MATERIALS,
+            c4d.BFH_LEFT,
+            0,
+            0,
+            name="Import with materials",
         )
-        self.AddCheckbox(IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space")
-        self.AddCheckbox(IDC_SETTINGS_OVERRIDE, c4d.BFH_LEFT, 0, 0, name="Override dependencies")
+        self.AddCheckbox(
+            IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space"
+        )
+        self.AddCheckbox(
+            IDC_SETTINGS_OVERRIDE, c4d.BFH_LEFT, 0, 0, name="Override dependencies"
+        )
 
         self.AddStaticText(0, c4d.BFH_LEFT, 0, 0, name="Export Format:")
         self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT, 0, 0)
@@ -49,7 +58,10 @@ class JbUiSettings(c4d.gui.GeDialog):
         return True
 
     def InitValues(self):
-        self.SetBool(IDC_SETTINGS_IMPORT_WITH_MATERIALS, self._settings.get_import_with_materials())
+        self.SetBool(
+            IDC_SETTINGS_IMPORT_WITH_MATERIALS,
+            self._settings.get_import_with_materials(),
+        )
         self.SetBool(IDC_SETTINGS_CONVERT_SPACE, self._settings.get_convert_space())
         self.SetBool(IDC_SETTINGS_OVERRIDE, self._settings.get_override())
         index = COMBO_OPTIONS_EXPORT_FORMAT.index(self._settings.get_export_format())

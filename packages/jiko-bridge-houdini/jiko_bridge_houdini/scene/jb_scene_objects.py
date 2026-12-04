@@ -1,6 +1,7 @@
 """Houdini scene objects: container roots, their visibility and parents."""
 
 import hou
+
 from jiko_bridge_houdini.jb_types import JbContainer, JbData, JbObject
 from jiko_bridge_houdini.scene.jb_scene_viewport import JbSceneViewport
 
@@ -8,7 +9,9 @@ from jiko_bridge_houdini.scene.jb_scene_viewport import JbSceneViewport
 class JbSceneObjects(JbSceneViewport):
     """Houdini implementation of objects operations."""
 
-    def set_container_visible(self, container: JbContainer, visible: bool | None) -> None:
+    def set_container_visible(
+        self, container: JbContainer, visible: bool | None
+    ) -> None:
         """Show, hide or release one container in the viewport, without writing its layer."""
         node = self.source
         network = node.parent()
@@ -33,10 +36,12 @@ class JbSceneObjects(JbSceneViewport):
                 containers.append(container)
         return containers
 
-    def move_objects_to_container(self, _objects: list[JbObject], _container: JbContainer) -> None:
+    def move_objects_to_container(
+        self, _objects: list[JbObject], _container: JbContainer
+    ) -> None:
         """Houdini places its objects by prim path instead of re-parenting them."""
         self.logger.warning("Houdini object move is not implemented.")
 
     def get_parent(self, _obj: JbData) -> None:
         """Prims of a layer are authored flat, so an object has no parent there."""
-        return None
+        return

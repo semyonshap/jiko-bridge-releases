@@ -1,4 +1,5 @@
 import c4d
+
 from jiko_bridge_c4d.jb_types import JbSettingsBase
 
 COMBO_OPTIONS_EXPORT_FORMAT = [
@@ -59,7 +60,9 @@ class JbSettings(JbSettingsBase):
     def get_import_with_materials(self) -> bool:
         """Whether geometry import also imports materials, disabled by default."""
         default = self._defaults["import_with_materials"]
-        return self._get_container().GetBool(self._SETTING_IMPORT_WITH_MATERIALS, default)
+        return self._get_container().GetBool(
+            self._SETTING_IMPORT_WITH_MATERIALS, default
+        )
 
     def set_import_with_materials(self, enabled: bool) -> None:
         """Store the material import toggle in the document."""
@@ -80,7 +83,9 @@ class JbSettings(JbSettingsBase):
 
     def get_override(self) -> bool:
         """Whether an import rebuilds the assets it depends on instead of reusing them."""
-        return self._get_container().GetBool(self._SETTING_OVERRIDE, self._defaults["override"])
+        return self._get_container().GetBool(
+            self._SETTING_OVERRIDE, self._defaults["override"]
+        )
 
     def set_override(self, enabled: bool) -> None:
         """Store the dependency override toggle in the document."""

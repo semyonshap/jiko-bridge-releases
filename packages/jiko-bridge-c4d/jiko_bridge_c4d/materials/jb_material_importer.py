@@ -1,13 +1,13 @@
-from typing import Optional
 
 import c4d
+from jiko_bridge_client import AssetFile, AssetModel, get_logger
+
 from jiko_bridge_c4d.jb_types import JbMaterialImporterBase, JbSource
 from jiko_bridge_c4d.materials import (
     JbArnoldNodeMaterial,
     JbRedshiftNodeMaterial,
     JbStandardNodeMaterial,
 )
-from jiko_bridge_client import AssetFile, AssetModel, get_logger
 
 ARNOLD_ID = 1029988
 REDSHIFT_ID = c4d.VPrsrenderer
@@ -54,7 +54,9 @@ class JbMaterialImporter(JbMaterialImporterBase):
             return self._standard
         return self._standard
 
-    def import_material(self, asset: AssetModel, file: AssetFile) -> Optional[c4d.BaseMaterial]:
+    def import_material(
+        self, asset: AssetModel, file: AssetFile
+    ) -> c4d.BaseMaterial | None:
         """Import a single material file into the scene."""
         if file.asset_type is None or file.filepath is None:
             material_import_logger.error("Material file is missing type or path")

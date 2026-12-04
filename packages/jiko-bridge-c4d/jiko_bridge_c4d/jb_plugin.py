@@ -1,4 +1,5 @@
 import c4d
+
 from jiko_bridge_c4d.jb_shortcuts import register_shortcuts
 from jiko_bridge_c4d.jb_utils import JbPoll
 from jiko_bridge_c4d.ui.jb_ui_commands import JbUiCommands
@@ -44,6 +45,6 @@ def registerJikoBridge() -> None:  # pylint: disable=invalid-name
     JbPoll.register(
         JIKO_BRIDGE_SHORTCUT_ID,
         lambda: register_shortcuts(JIKO_BRIDGE_ID),
-        lambda: (c4d.documents.GetActiveDocument() is not None and c4d.gui.GetShortcutCount() > 0),
+        lambda: c4d.documents.GetActiveDocument() is not None and c4d.gui.GetShortcutCount() > 0,
         name="Jiko Bridge Shortcuts",
     )

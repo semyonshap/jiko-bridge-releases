@@ -1,5 +1,6 @@
 import re
-from typing import Generator, Optional, TypeGuard
+from collections.abc import Generator
+from typing import TypeGuard
 
 import bpy
 
@@ -76,7 +77,9 @@ class JbSceneObjects(JbSceneViewport):
                 continue
             if (data := obj.data) is None:
                 continue
-            materials.update(mat for mat in getattr(data, "materials", ()) if mat is not None)
+            materials.update(
+                mat for mat in getattr(data, "materials", ()) if mat is not None
+            )
         return list(materials)
 
     def remove_object(self, obj) -> None:
@@ -111,7 +114,7 @@ class JbSceneObjects(JbSceneViewport):
         root = bpy.data.collections.get("Assets")
         return list(root.children) if root is not None else []
 
-    def get_parent(self, obj) -> Optional[JbObject]:
+    def get_parent(self, obj) -> JbObject | None:
         """The parent object of a scene object; collections hold no parent here."""
         if isinstance(obj, bpy.types.Object):
             return obj.parent
@@ -128,7 +131,9 @@ class JbSceneObjects(JbSceneViewport):
             dup.user_remap(material)
             bpy.data.materials.remove(dup)
 
-    def _find_layer_collection(self, layer_col, collection) -> bpy.types.LayerCollection | None:
+    def _find_layer_collection(
+        self, layer_col, collection
+    ) -> bpy.types.LayerCollection | None:
         if layer_col.collection == collection:
             return layer_col
         for child in layer_col.children:
@@ -137,7 +142,7 @@ class JbSceneObjects(JbSceneViewport):
                 return result
         return None
 
-    def set_container_visible(self, container, visible: Optional[bool]) -> None:
+    def set_container_visible(self, container, visible: bool | None) -> None:
         """Show or hide a collection in the viewport; None drops the solo override."""
         view_layer = self.source.view_layer
         if not view_layer:

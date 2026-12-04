@@ -1,6 +1,5 @@
 import importlib
 import os
-from typing import Optional
 
 import bpy
 
@@ -43,7 +42,9 @@ class Scene(BaseScene):
     def _view_layer(self) -> bpy.types.ViewLayer:
         view_layer = self.source.view_layer
         if view_layer is None:
-            raise RuntimeError("No active view layer found in the current Blender context.")
+            raise RuntimeError(
+                "No active view layer found in the current Blender context."
+            )
         return view_layer
 
     def _find_layer_collection(self, layer_collection, name):
@@ -61,7 +62,7 @@ class Scene(BaseScene):
             view_layer.update()
 
     def create_scene_object(
-        self, name: str, parent: Optional[bpy.types.Object] = None
+        self, name: str, parent: bpy.types.Object | None = None
     ) -> bpy.types.Object:
         bpy.ops.object.select_all(action="DESELECT")
 
@@ -98,10 +99,10 @@ class Scene(BaseScene):
     def get_all_materials(self) -> list[bpy.types.Material]:
         return list(bpy.data.materials)
 
-    def find_material_by_name(self, name) -> Optional[bpy.types.Material]:
+    def find_material_by_name(self, name) -> bpy.types.Material | None:
         return bpy.data.materials.get(name)
 
-    def find_container_by_name(self, name) -> Optional[bpy.types.Collection]:
+    def find_container_by_name(self, name) -> bpy.types.Collection | None:
         return bpy.data.collections.get(name)
 
     def clear_selection(self):
@@ -123,7 +124,9 @@ class Scene(BaseScene):
         bpy.ops.preferences.addon_enable(module=self.ADDON_NAME)
 
     def save_document(self, filename: str) -> str:
-        logs_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "logs"))
+        logs_dir = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "..", "logs")
+        )
         os.makedirs(logs_dir, exist_ok=True)
         path = os.path.join(logs_dir, f"{filename}.blend")
         bpy.ops.wm.save_mainfile(filepath=path)
@@ -145,7 +148,9 @@ class Scene(BaseScene):
 
         self.update()
 
-    def apply_material_to_object(self, obj: bpy.types.Object, material: bpy.types.Material) -> bool:
+    def apply_material_to_object(
+        self, obj: bpy.types.Object, material: bpy.types.Material
+    ) -> bool:
         if isinstance(obj.data, bpy.types.Mesh):
             obj.data.materials.append(material)
             return True
@@ -172,5 +177,7 @@ class Scene(BaseScene):
             if obj.instance_type == "COLLECTION" and obj.instance_collection is not None
         ]
 
-    def get_children_container(self, container: bpy.types.Collection) -> list[bpy.types.Object]:
+    def get_children_container(
+        self, container: bpy.types.Collection
+    ) -> list[bpy.types.Object]:
         return list(container.objects)

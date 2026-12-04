@@ -13,7 +13,6 @@ sys.path.insert(0, root_dir)
 # pylint: disable=wrong-import-position disable=import-error
 
 from jiko_bridge_client import JbSettingsPlain
-
 from tests.integration.scene.base_scene import BaseScene
 from tests.integration.utils import (
     HOST,
@@ -95,7 +94,9 @@ class BaseJikoBridgeTests(unittest.TestCase):
         except RuntimeError as exc:
             log.error("Failed to save tearDown: %s", exc)
 
-    def export_flow(self, asset_model: AssetModel, settings: JbSettingsABC | None = None) -> dict:
+    def export_flow(
+        self, asset_model: AssetModel, settings: JbSettingsABC | None = None
+    ) -> dict:
         """Export new asset."""
         api_module = self.scene.import_plugin()
         self.assertIsNotNone(api_module)
@@ -219,9 +220,9 @@ class BaseJikoBridgeTests(unittest.TestCase):
         assert mat is not None, "Material should be imported successfully"
 
         materials = self.scene.get_all_materials()
-        assert (
-            len(materials) == 1
-        ), f"Active import should remove duplicates material ({len(materials)} found)"
+        assert len(materials) == 1, (
+            f"Active import should remove duplicates material ({len(materials)} found)"
+        )
 
     @runs_on("c4d", "blender")
     def test_asset_flow(self) -> None:
@@ -242,7 +243,9 @@ class BaseJikoBridgeTests(unittest.TestCase):
         self.exist_files(self.asset_1)
 
         asset_container = self.scene.find_container_by_asset(self.asset_1)
-        assert asset_container is not None, "Exported asset container should be found in the scene"
+        assert asset_container is not None, (
+            "Exported asset container should be found in the scene"
+        )
 
         self.scene.create_scene_object("UpdateChild", parent=parent)
         expected_hierarchy = self.scene.get_hierarchy(asset_container)
@@ -290,7 +293,9 @@ class BaseJikoBridgeTests(unittest.TestCase):
 
         self.import_material(self.asset_mat_1)
         mat = self.scene.find_material_by_asset(self.asset_mat_1)
-        assert mat is not None, "Material should be imported successfully after full flow"
+        assert mat is not None, (
+            "Material should be imported successfully after full flow"
+        )
 
 
 if __name__ == "__main__":

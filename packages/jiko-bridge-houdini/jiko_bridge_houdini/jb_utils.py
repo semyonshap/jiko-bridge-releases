@@ -2,15 +2,14 @@
 
 import logging
 import os
-from typing import Optional
 
 import hou
 
 
 def report(
     logger: logging.Logger,
-    message: Optional[str] = None,
-    box: Optional[str] = None,
+    message: str | None = None,
+    box: str | None = None,
     severity: hou.EnumValue = hou.severityType.Warning,
 ) -> None:
     """Report a message: log it, show it in a message box, or both."""

@@ -35,12 +35,8 @@ class JbUiSettings(c4d.gui.GeDialog):
             0,
             name="Import with materials",
         )
-        self.AddCheckbox(
-            IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space"
-        )
-        self.AddCheckbox(
-            IDC_SETTINGS_OVERRIDE, c4d.BFH_LEFT, 0, 0, name="Override dependencies"
-        )
+        self.AddCheckbox(IDC_SETTINGS_CONVERT_SPACE, c4d.BFH_LEFT, 0, 0, name="Convert space")
+        self.AddCheckbox(IDC_SETTINGS_OVERRIDE, c4d.BFH_LEFT, 0, 0, name="Override dependencies")
 
         self.AddStaticText(0, c4d.BFH_LEFT, 0, 0, name="Export Format:")
         self.AddComboBox(IDC_SETTINGS_COMBO, c4d.BFH_SCALEFIT, 0, 0)

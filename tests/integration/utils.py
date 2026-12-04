@@ -43,9 +43,7 @@ logger = get_logger(__name__)
 WEBDAV_BASE_URL = "http://127.0.2.1/jiko-bridge"
 
 
-def make_injected_create_asset(
-    asset_model: Any, original_create_asset: Callable[..., Any]
-):
+def make_injected_create_asset(asset_model: Any, original_create_asset: Callable[..., Any]):
     """Mock for files creation asset api"""
     payload_capture: dict[str, Any] = {}
     original_signature = signature(original_create_asset)
@@ -80,9 +78,7 @@ def make_injected_create_asset(
     return payload_capture, injected_create_asset
 
 
-def file_exists(
-    filepath: str, timeout: float = 40.0, poll_interval: float = 3.0
-) -> bool:
+def file_exists(filepath: str, timeout: float = 40.0, poll_interval: float = 3.0) -> bool:
     """Check exists file to appear on WebDAV server."""
     relative = filepath.replace("\\", "/").removeprefix("J:")
     url = WEBDAV_BASE_URL + relative

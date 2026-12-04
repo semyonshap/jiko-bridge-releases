@@ -14,9 +14,7 @@ class JbBaseNodeMaterial:
         if method is not None:
             method(path)
 
-    def apply_channel(
-        self, material: UsdShade.Material, channel: str, path: str
-    ) -> None:
+    def apply_channel(self, material: UsdShade.Material, channel: str, path: str) -> None:
         """Add or update a texture channel in the material's USD stage."""
         self._mat = material
         self._wire_channel(channel, path)

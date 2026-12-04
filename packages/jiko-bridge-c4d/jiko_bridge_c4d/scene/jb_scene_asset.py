@@ -3,14 +3,9 @@
 import os
 
 import c4d
-<<<<<<< Updated upstream
-=======
 
 from jiko_bridge_c4d.scene.jb_scene_objects import JbSceneObjects
->>>>>>> Stashed changes
 from jiko_bridge_client import AssetModel
-
-from jiko_bridge_c4d.scene.jb_scene_objects import JbSceneObjects
 
 
 class JbSceneAsset(JbSceneObjects):

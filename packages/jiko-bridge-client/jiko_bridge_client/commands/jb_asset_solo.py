@@ -5,9 +5,7 @@ from ..contracts.jb_settings import JbSettingsABC, JbSourceT
 from .jb_asset_base import JbAssetBase
 
 
-class JbAssetSoloABC(
-    JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
-):
+class JbAssetSoloABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
     """Base class for the solo command holding the shared solo workflow.
 
     The workflow reads the assets of the selection, keeps the history on the

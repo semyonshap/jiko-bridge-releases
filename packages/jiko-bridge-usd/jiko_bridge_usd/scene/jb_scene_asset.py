@@ -3,8 +3,6 @@
 from pxr import Sdf, UsdGeom
 
 from jiko_bridge_client import AssetModel, JbSettingsABC
-from pxr import Sdf, UsdGeom
-
 from jiko_bridge_usd.jb_types import JbContainer, JbData, JbObject
 from jiko_bridge_usd.scene.jb_scene_objects import JbSceneObjects
 
@@ -79,12 +77,8 @@ class JbSceneAsset(JbSceneObjects):
             prim = data.GetPrimAtPath(path)
             if not prim or not prim.IsValid():
                 prim = UsdGeom.Xform.Define(data, path).GetPrim()
-        values = {
-            key: str(fields[key]) for key in AssetModel.asset_fields if fields.get(key)
-        }
+        values = {key: str(fields[key]) for key in AssetModel.asset_fields if fields.get(key)}
         for key in AssetModel.asset_fields:
-            attribute = prim.CreateAttribute(
-                key, Sdf.ValueTypeNames.String, custom=True
-            )
+            attribute = prim.CreateAttribute(key, Sdf.ValueTypeNames.String, custom=True)
             if key in values:
                 attribute.Set(values[key])

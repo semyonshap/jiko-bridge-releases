@@ -61,17 +61,13 @@ class JbSceneCamera(JbSceneTemp):
             ancestor = ancestor.parent()
         if frames:
             return sorted(frames)
-        chop = next(
-            (n for n in root.allSubChildren() if isinstance(n, hou.ChopNode)), None
-        )
+        chop = next((n for n in root.allSubChildren() if isinstance(n, hou.ChopNode)), None)
         if chop is None:
             return []
         start, end = chop.sampleRange()
         return [
             float(frame)
-            for frame in range(
-                int(chop.samplesToFrame(start)), int(chop.samplesToFrame(end)) + 1
-            )
+            for frame in range(int(chop.samplesToFrame(start)), int(chop.samplesToFrame(end)) + 1)
         ]
 
     @staticmethod
@@ -95,9 +91,7 @@ class JbSceneCamera(JbSceneTemp):
             parm = node.parm(name)
             return float(parm.eval()) if parm else fallback
 
-        unit = 1.0 / (
-            100.0 * UsdGeom.GetStageMetersPerUnit(camera.GetPrim().GetStage())
-        )
+        unit = 1.0 / (100.0 * UsdGeom.GetStageMetersPerUnit(camera.GetPrim().GetStage()))
         width = 25.4 * unit * value("aperture", 1.41732)
         camera.CreateHorizontalApertureAttr().Set(width)
         camera.CreateVerticalApertureAttr().Set(
@@ -114,7 +108,5 @@ class JbSceneCamera(JbSceneTemp):
         projection = node.parm("projection")
         chosen = projection.eval() if projection else 0
         camera.CreateProjectionAttr().Set(
-            "orthographic"
-            if str(chosen).lower() in ("1", "orthographic")
-            else "perspective"
+            "orthographic" if str(chosen).lower() in ("1", "orthographic") else "perspective"
         )

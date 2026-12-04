@@ -18,8 +18,7 @@ _STABLE_MODULES = (__name__,)
 def _owned(module_name: str) -> bool:
     """Whether a module belongs to the reloadable Jiko Bridge sources."""
     return any(
-        module_name == prefix or module_name.startswith(prefix + ".")
-        for prefix in _OWNED_PREFIXES
+        module_name == prefix or module_name.startswith(prefix + ".") for prefix in _OWNED_PREFIXES
     )
 
 
@@ -68,9 +67,7 @@ class JB_OT_DevReload(bpy.types.Operator):  # pylint: disable=invalid-name
             reload_implementation()
         except Exception:  # pylint: disable=broad-except
             traceback.print_exc()
-            self.report(
-                {"ERROR"}, "Jiko Bridge: reload failed. Previous modules restored."
-            )
+            self.report({"ERROR"}, "Jiko Bridge: reload failed. Previous modules restored.")
             return {"CANCELLED"}
         return {"FINISHED"}
 

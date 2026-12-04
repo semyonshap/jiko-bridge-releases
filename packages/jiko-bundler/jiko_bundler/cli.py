@@ -15,9 +15,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Merge static Python modules into one readable file without a runtime loader."
     )
     parser.add_argument("entry", type=Path, help="Entry script (.py, .pyp, etc.)")
-    parser.add_argument(
-        "-o", "--output", type=Path, required=True, help="Output source file"
-    )
+    parser.add_argument("-o", "--output", type=Path, required=True, help="Output source file")
     parser.add_argument(
         "-I",
         "--python-path",

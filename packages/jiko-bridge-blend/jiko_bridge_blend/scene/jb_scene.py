@@ -1,4 +1,3 @@
-
 import bpy
 
 from jiko_bridge_client import AssetModel, JbExportResult
@@ -45,9 +44,7 @@ class JbScene(JBSceneTemp):
         with self.temp_source(debug=False) as temp:
             with self._view3d_context(temp):
                 if not self.import_file(file):
-                    self.logger.warning(
-                        "No objects imported for file: %s", file.filepath
-                    )
+                    self.logger.warning("No objects imported for file: %s", file.filepath)
                     return
 
             self._copy_source([temp.collection], target)

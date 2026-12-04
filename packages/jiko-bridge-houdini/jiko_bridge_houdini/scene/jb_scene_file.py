@@ -9,8 +9,6 @@ import hou
 from pxr import Tf
 
 from jiko_bridge_client import AssetModel
-from pxr import Tf
-
 from jiko_bridge_houdini.jb_utils import source_path
 from jiko_bridge_houdini.scene.jb_scene_camera import JbSceneCamera
 
@@ -80,17 +78,13 @@ class JbSceneFile(JbSceneCamera):
         scale = point.attribValue(scales) if scales else (1.0, 1.0, 1.0)
         return hou.hmath.buildTransform(
             {
-                "translate": tuple(
-                    float(value) for value in point.attribValue(translations)
-                ),
+                "translate": tuple(float(value) for value in point.attribValue(translations)),
                 "rotate": tuple(math.degrees(float(value)) for value in rotation),
                 "scale": tuple(float(value) for value in scale),
             }
         )
 
-    def _placeholder_attribs(
-        self, geometry: hou.Geometry
-    ) -> tuple[hou.Attrib, hou.Attrib]:
+    def _placeholder_attribs(self, geometry: hou.Geometry) -> tuple[hou.Attrib, hou.Attrib]:
         """Asset name and transform attributes of placeholders, created when missing."""
         placeholder = geometry.findPrimAttrib("jiko_placeholder") or geometry.addAttrib(
             hou.attribType.Prim, "jiko_placeholder", ""
@@ -151,10 +145,7 @@ class JbSceneFile(JbSceneCamera):
         """Mark the quad of every Alembic placeholder with its asset name and matrix."""
         placeholder, transform = self._placeholder_attribs(geometry)
         for prim in geometry.prims():
-            if (
-                prim.type().name() != "AlembicRef"
-                or prim.intrinsicValue("abcpointcount") != 4
-            ):
+            if prim.type().name() != "AlembicRef" or prim.intrinsicValue("abcpointcount") != 4:
                 continue
             name = str(prim.intrinsicValue("abcfaceset"))
             if not name:

@@ -5,9 +5,7 @@ from ..contracts.jb_settings import JbSourceT
 from .jb_asset_base import JbAssetBase
 
 
-class JbAssetSelectABC(
-    JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
-):
+class JbAssetSelectABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
     """Base class for the select command holding the shared selection workflow.
 
     The assets of the selected containers, instances or their children are made

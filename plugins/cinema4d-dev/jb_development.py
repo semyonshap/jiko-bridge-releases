@@ -14,8 +14,7 @@ _STABLE_MODULES = (__name__,)
 def _owned(module_name: str) -> bool:
     """Whether a module belongs to the reloadable Jiko Bridge sources."""
     return any(
-        module_name == prefix or module_name.startswith(prefix + ".")
-        for prefix in _OWNED_PREFIXES
+        module_name == prefix or module_name.startswith(prefix + ".") for prefix in _OWNED_PREFIXES
     )
 
 
@@ -75,11 +74,7 @@ def reload_implementation() -> bool:
         # JbCommandsPopup up in the globals of the module it was registered from.
         if stale is not None and stale is not plugin:
             stale.__dict__.update(  # type: ignore[attr-defined]
-                {
-                    key: value
-                    for key, value in plugin.__dict__.items()
-                    if not key.startswith("__")
-                }
+                {key: value for key, value in plugin.__dict__.items() if not key.startswith("__")}
             )
     except Exception:
         for name in list(sys.modules):

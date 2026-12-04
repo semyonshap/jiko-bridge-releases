@@ -76,11 +76,7 @@ class AssetModel:
     def file_meters_per_unit(file: AssetFile) -> float:
         """Metres in one unit of a file, read off its exported properties."""
         meters = (file.properties or {}).get("metersPerUnit")
-        if (
-            isinstance(meters, (int, float))
-            and not isinstance(meters, bool)
-            and meters > 0
-        ):
+        if isinstance(meters, (int, float)) and not isinstance(meters, bool) and meters > 0:
             return float(meters)
         return 1.0
 

@@ -1,4 +1,3 @@
-
 import c4d
 
 from jiko_bridge_c4d.jb_types import JbMaterial, JbObject, JbSceneBase
@@ -55,9 +54,7 @@ class JbSceneViewport(JbSceneBase):
             return None
 
         path = self.settings.get_cache_file("png", self.capture_prefix)
-        saved = bitmap.Save(
-            path, c4d.FILTER_PNG, c4d.BaseContainer(), c4d.SAVEBIT_ALPHA
-        )
+        saved = bitmap.Save(path, c4d.FILTER_PNG, c4d.BaseContainer(), c4d.SAVEBIT_ALPHA)
         if saved != c4d.IMAGERESULT_OK:
             self.logger.warning("Cannot save the viewport capture to %s", path)
             return None

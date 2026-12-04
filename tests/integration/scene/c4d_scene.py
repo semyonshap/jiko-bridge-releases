@@ -8,9 +8,7 @@ import c4d
 from tests.integration.scene.base_scene import BaseScene
 
 PLUGIN_MODULE = "jiko_bridge_c4d"
-PLUGIN_BUNDLE = os.path.join(
-    os.environ.get("g_additionalModulePath", ""), f"{PLUGIN_MODULE}.pyp"
-)
+PLUGIN_BUNDLE = os.path.join(os.environ.get("g_additionalModulePath", ""), f"{PLUGIN_MODULE}.pyp")
 
 
 class Scene(BaseScene):
@@ -138,9 +136,7 @@ class Scene(BaseScene):
         return result
 
     def save_document(self, filename: str) -> str | None:
-        logs_dir = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "..", "logs")
-        )
+        logs_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "logs"))
         os.makedirs(logs_dir, exist_ok=True)
 
         if not filename.lower().endswith(".c4d"):
@@ -169,9 +165,7 @@ class Scene(BaseScene):
             mat = mat.GetNext()
         return None
 
-    def apply_material_to_object(
-        self, obj: c4d.BaseObject, material: c4d.BaseMaterial
-    ) -> bool:
+    def apply_material_to_object(self, obj: c4d.BaseObject, material: c4d.BaseMaterial) -> bool:
         tag = c4d.BaseTag(c4d.Ttexture)
         tag[c4d.TEXTURETAG_MATERIAL] = material
         obj.InsertTag(tag)

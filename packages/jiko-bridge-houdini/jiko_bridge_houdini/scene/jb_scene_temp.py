@@ -49,9 +49,7 @@ class JbSceneTemp(JbSceneContainer):
             self._cameras = None
             self._temp_layer = None
 
-    def _save_geometry(
-        self, converted: Usd.Stage, container: JbContainer
-    ) -> str | None:
+    def _save_geometry(self, converted: Usd.Stage, container: JbContainer) -> str | None:
         """Write the converted geometry as one usdc next to the layer of its container."""
         if not converted.GetPseudoRoot().GetChildren():
             return None

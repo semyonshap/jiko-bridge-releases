@@ -67,9 +67,7 @@ class JbSettings(JbSettingsBase):
     def get_cache_path(self) -> str:
         """Root of the asset cache of the scene, the plugin temp folder by default."""
         s = self.scene_settings
-        return (s.cache_path if s is not None else "") or self.get_defaults()[
-            "cache_path"
-        ]
+        return (s.cache_path if s is not None else "") or self.get_defaults()["cache_path"]
 
     def set_cache_path(self, path: str) -> None:
         """Store the asset cache root on the scene."""

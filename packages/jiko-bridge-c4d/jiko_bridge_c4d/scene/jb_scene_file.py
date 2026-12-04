@@ -4,13 +4,10 @@ from pathlib import Path
 from typing import Any
 
 import c4d
-<<<<<<< Updated upstream
-from jiko_bridge_client import AssetModel, JbExportResult
-=======
->>>>>>> Stashed changes
 
 from jiko_bridge_c4d.jb_settings import JbSettings
 from jiko_bridge_c4d.scene.jb_scene_temp import JbSceneTemp
+from jiko_bridge_client import AssetModel, JbExportResult
 
 # Rotation bringing a file written up a given axis into the Cinema 4D Y up axis.
 UP_AXIS_MATRICES = {
@@ -31,17 +28,13 @@ class JbSceneFile(JbSceneTemp):
 
     settings: JbSettings
 
-    def _find_plugin(
-        self, plugin_id: int, plugin_type: int
-    ) -> c4d.plugins.BasePlugin | None:
+    def _find_plugin(self, plugin_id: int, plugin_type: int) -> c4d.plugins.BasePlugin | None:
         plug = c4d.plugins.FindPlugin(plugin_id, plugin_type)
         if not plug:
             self.logger.error("Plugin %d not found", plugin_id)
         return plug
 
-    def _get_imexporter(
-        self, plug: c4d.plugins.BasePlugin
-    ) -> MutableMapping[int, Any] | None:
+    def _get_imexporter(self, plug: c4d.plugins.BasePlugin) -> MutableMapping[int, Any] | None:
         data: dict[str, Any] = {}
         if not plug.Message(c4d.MSG_RETRIEVEPRIVATEDATA, data):
             self.logger.error("Failed to retrieve private data from plugin")
@@ -69,9 +62,7 @@ class JbSceneFile(JbSceneTemp):
     def _save_document(self, file_path: str, format_id: int) -> bool:
         doc = self._temp_source
         t = time.time()
-        result = c4d.documents.SaveDocument(
-            doc, file_path, c4d.SAVEDOCUMENTFLAGS_NONE, format_id
-        )
+        result = c4d.documents.SaveDocument(doc, file_path, c4d.SAVEDOCUMENTFLAGS_NONE, format_id)
         self.logger.debug("Export took %.3fs: %s", time.time() - t, file_path)
         return result
 

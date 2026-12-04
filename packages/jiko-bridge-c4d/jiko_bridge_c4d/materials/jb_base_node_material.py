@@ -63,9 +63,7 @@ class JbBaseNodeMaterial:
         При неудаче — fallback через ручной обход дочерних узлов."""
         result: list[object] = []
         try:
-            maxon.GraphModelHelper.FindNodesByAssetId(
-                graph, maxon.Id(asset_id), True, result
-            )
+            maxon.GraphModelHelper.FindNodesByAssetId(graph, maxon.Id(asset_id), True, result)
         except (RuntimeError, TypeError, AttributeError):
             pass
 
@@ -206,16 +204,12 @@ class JbBaseNodeMaterial:
         """Apply a texture channel to the material."""
         nodespace = self.nodespace_id()
         if nodespace is None:
-            node_material_logger.error(
-                "Node space ID is not defined for this material type."
-            )
+            node_material_logger.error("Node space ID is not defined for this material type.")
             return
 
         self._graph = self.ensure_graph(material, nodespace)
         if self._graph is None:
-            node_material_logger.error(
-                "Material does not have the expected node space."
-            )
+            node_material_logger.error("Material does not have the expected node space.")
             return
 
         with self._graph.BeginTransaction() as t:

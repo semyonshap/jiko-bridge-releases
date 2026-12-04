@@ -142,9 +142,7 @@ class JbSceneObjects(JbSceneViewport):
         if element is not None:
             obj[element] = value
 
-    def set_container_visible(
-        self, container: c4d.BaseObject, visible: bool | None
-    ) -> None:
+    def set_container_visible(self, container: c4d.BaseObject, visible: bool | None) -> None:
         """Show a container of the solo, or hand the container back to the Assets root default."""
         mode = VISIBLE_ON if visible else VISIBLE_DEFAULT
         container[c4d.ID_BASEOBJECT_VISIBILITY_EDITOR] = mode
@@ -152,11 +150,7 @@ class JbSceneObjects(JbSceneViewport):
 
     def set_visible(self, obj: c4d.BaseObject, visible: bool | None) -> None:
         """Show or hide one object of the document; None hands it back to its parent."""
-        mode = (
-            VISIBLE_DEFAULT
-            if visible is None
-            else (VISIBLE_ON if visible else VISIBLE_OFF)
-        )
+        mode = VISIBLE_DEFAULT if visible is None else (VISIBLE_ON if visible else VISIBLE_OFF)
         obj[c4d.ID_BASEOBJECT_VISIBILITY_EDITOR] = mode
         obj[c4d.ID_BASEOBJECT_VISIBILITY_RENDER] = mode
 

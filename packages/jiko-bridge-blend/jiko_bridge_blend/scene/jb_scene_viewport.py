@@ -9,9 +9,7 @@ from jiko_bridge_blend.jb_types import JbData, JbSceneBase
 class JbSceneViewport(JbSceneBase):
     """Selection and view operations for the active scene."""
 
-    def _find_region(
-        self, area_type: str
-    ) -> tuple[bpy.types.Area, bpy.types.Region] | None:
+    def _find_region(self, area_type: str) -> tuple[bpy.types.Area, bpy.types.Region] | None:
         ctx = self.source
         if not ctx.screen:
             return None

@@ -8,12 +8,6 @@ from typing import cast
 from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
 
 from jiko_bridge_client import AssetModel
-<<<<<<< Updated upstream
-from pxr import Sdf, Tf, Usd, UsdGeom, UsdShade
-=======
-from jiko_bridge_usd.scene.jb_scene_container import JbSceneContainer
->>>>>>> Stashed changes
-
 from jiko_bridge_usd.scene.jb_scene_container import JbSceneContainer
 
 
@@ -21,21 +15,15 @@ class JbSceneTemp(JbSceneContainer):
     """USD implementation of temp operations: named layers and material placeholders."""
 
     @contextmanager
-    def temp_source(
-        self, asset: AssetModel, file_name: str
-    ) -> Generator[Usd.Stage, None, None]:
+    def temp_source(self, asset: AssetModel, file_name: str) -> Generator[Usd.Stage, None, None]:
         """Author into one named layer of an asset, then return to its root layer."""
         stage = self.create_container(asset)
         root = stage.GetRootLayer()
-        path = os.path.join(os.path.dirname(root.identifier), file_name).replace(
-            "\\", "/"
-        )
+        path = os.path.join(os.path.dirname(root.identifier), file_name).replace("\\", "/")
         layer = Sdf.Layer.Find(path)
         if layer is None:
             layer = (
-                Sdf.Layer.FindOrOpen(path)
-                if os.path.isfile(path)
-                else Sdf.Layer.CreateNew(path)
+                Sdf.Layer.FindOrOpen(path) if os.path.isfile(path) else Sdf.Layer.CreateNew(path)
             )
         if layer is None:
             raise RuntimeError(f"Cannot open asset layer: {path}")

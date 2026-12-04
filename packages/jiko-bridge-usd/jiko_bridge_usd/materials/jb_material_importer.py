@@ -7,8 +7,6 @@ import os
 from pxr import Tf, UsdGeom, UsdShade
 
 from jiko_bridge_client import AssetFile, AssetModel, get_logger
-from pxr import Tf, UsdGeom, UsdShade
-
 from jiko_bridge_usd.jb_types import JbMaterialImporterBase
 from jiko_bridge_usd.materials.jb_x_node_material import JbXNodeMaterial
 from jiko_bridge_usd.scene.jb_scene import JbScene

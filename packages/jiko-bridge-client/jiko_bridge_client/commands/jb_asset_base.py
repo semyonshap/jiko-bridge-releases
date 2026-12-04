@@ -25,9 +25,7 @@ class JbAssetBase(
 ):
     """Holds the collaborators every asset command of a DCC plugin needs."""
 
-    scene_class: type[
-        JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
-    ]
+    scene_class: type[JbSceneABC[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]]
     settings_class: type[JbSettingsABC[JbSourceT]]
 
     def __init__(

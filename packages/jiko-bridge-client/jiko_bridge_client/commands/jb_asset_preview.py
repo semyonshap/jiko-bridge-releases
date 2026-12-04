@@ -8,9 +8,7 @@ from ..models import AssetFile
 from .jb_asset_base import JbAssetBase
 
 
-class JbAssetPreviewABC(
-    JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]
-):
+class JbAssetPreviewABC(JbAssetBase[JbSourceT, JbMatrixT, JbContainerT, JbObjectT, JbMaterialT]):
     """Base class for the preview command holding the shared capture workflow.
 
     The viewport capture of the scene becomes the preview file of the asset the

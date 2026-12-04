@@ -1,15 +1,12 @@
 import os
 
 import c4d
-<<<<<<< Updated upstream
-from jiko_bridge_client import AssetModel, JbExportResult
-=======
->>>>>>> Stashed changes
 
 from jiko_bridge_c4d.jb_settings import JbSettings
 from jiko_bridge_c4d.jb_types import JbSource
 from jiko_bridge_c4d.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_c4d.scene.jb_scene_file import JbSceneFile
+from jiko_bridge_client import AssetModel, JbExportResult
 
 # Metres in one unit of each Cinema 4D document unit.
 UNIT_METERS = {
@@ -80,9 +77,7 @@ class JbScene(JbSceneFile):
             objects=src,
             debug=False,
         ) as tmp_doc:
-            objects = sorted(
-                self.walk(tmp_doc.GetObjects()), key=self.get_depth, reverse=True
-            )
+            objects = sorted(self.walk(tmp_doc.GetObjects()), key=self.get_depth, reverse=True)
             self.replace_instances_with_placeholders(
                 objects,
                 tmp_doc,

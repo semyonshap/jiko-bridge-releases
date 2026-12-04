@@ -29,9 +29,7 @@ class JbAssetExporter(JbAssetExporterBase):
 
     def export_message(self):
         """Reserved by the common DCC interface."""
-        self.logger.warning(
-            "Houdini JbAssetExporter.export_message is not implemented."
-        )
+        self.logger.warning("Houdini JbAssetExporter.export_message is not implemented.")
 
     def _collect_data(self):
         """Reserved by the common DCC interface."""
@@ -43,9 +41,7 @@ class JbAssetExporter(JbAssetExporterBase):
 
     def _create_new_asset(self, objects):
         """Reserved by the common DCC interface."""
-        self.logger.warning(
-            "Houdini JbAssetExporter._create_new_asset is not implemented."
-        )
+        self.logger.warning("Houdini JbAssetExporter._create_new_asset is not implemented.")
 
 
 class JbAssetPreview(JbAssetPreviewBase):

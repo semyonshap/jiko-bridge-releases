@@ -24,9 +24,7 @@ def _get_port() -> int:
     if system == "Windows":
         path = os.path.join(os.getenv("APPDATA", ""), "jiko-bridge", "settings.json")
     elif system == "Darwin":
-        path = os.path.expanduser(
-            "~/Library/Application Support/jiko-bridge/settings.json"
-        )
+        path = os.path.expanduser("~/Library/Application Support/jiko-bridge/settings.json")
     else:
         base = os.getenv("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
         path = os.path.join(base, "jiko-bridge", "settings.json")

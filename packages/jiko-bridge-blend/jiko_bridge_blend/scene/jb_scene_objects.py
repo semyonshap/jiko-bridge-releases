@@ -77,9 +77,7 @@ class JbSceneObjects(JbSceneViewport):
                 continue
             if (data := obj.data) is None:
                 continue
-            materials.update(
-                mat for mat in getattr(data, "materials", ()) if mat is not None
-            )
+            materials.update(mat for mat in getattr(data, "materials", ()) if mat is not None)
         return list(materials)
 
     def remove_object(self, obj) -> None:
@@ -131,9 +129,7 @@ class JbSceneObjects(JbSceneViewport):
             dup.user_remap(material)
             bpy.data.materials.remove(dup)
 
-    def _find_layer_collection(
-        self, layer_col, collection
-    ) -> bpy.types.LayerCollection | None:
+    def _find_layer_collection(self, layer_col, collection) -> bpy.types.LayerCollection | None:
         if layer_col.collection == collection:
             return layer_col
         for child in layer_col.children:

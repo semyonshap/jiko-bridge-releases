@@ -24,9 +24,7 @@ JbMaterial: TypeAlias = c4d.BaseMaterial
 
 JbData: TypeAlias = JbContainer | JbObject | JbMaterial
 
-JbSceneBase: TypeAlias = JbSceneABC[
-    JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
-]
+JbSceneBase: TypeAlias = JbSceneABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
 JbMaterialImporterBase: TypeAlias = JbMaterialImporterABC[JbSource, JbMaterial]
 JbSettingsBase: TypeAlias = JbSettingsABC[JbSource]
 JbAssetImporterBase: TypeAlias = JbAssetImporterABC[
@@ -41,9 +39,7 @@ JbAssetInstanceBase: TypeAlias = JbAssetInstanceABC[
 JbAssetSelectBase: TypeAlias = JbAssetSelectABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]
-JbAssetSoloBase: TypeAlias = JbAssetSoloABC[
-    JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
-]
+JbAssetSoloBase: TypeAlias = JbAssetSoloABC[JbSource, JbMatrix, JbContainer, JbObject, JbMaterial]
 JbAssetPreviewBase: TypeAlias = JbAssetPreviewABC[
     JbSource, JbMatrix, JbContainer, JbObject, JbMaterial
 ]

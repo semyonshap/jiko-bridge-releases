@@ -1,4 +1,3 @@
-
 import bpy
 
 from jiko_bridge_client import AssetModel
@@ -66,11 +65,7 @@ class JbSceneContainer(JbSceneAsset):
 
     def cleanup_container(self, container) -> None:
         for obj in list(container.objects):
-            if (
-                obj.type == "EMPTY"
-                and obj.instance_type != "COLLECTION"
-                and not obj.children
-            ):
+            if obj.type == "EMPTY" and obj.instance_type != "COLLECTION" and not obj.children:
                 bpy.data.objects.remove(obj, do_unlink=True)
         for child in container.children:
             self.cleanup_container(child)

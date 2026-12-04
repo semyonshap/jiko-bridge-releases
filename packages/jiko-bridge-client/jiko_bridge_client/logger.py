@@ -55,11 +55,7 @@ def _pretty(value: Any) -> str:
 def _error_body(error: BaseException) -> str:
     """Best-effort read of an HTTP error response body."""
     try:
-<<<<<<< Updated upstream
-        return error.read().decode(errors="replace").strip() or "-"
-=======
         return error.read().decode(errors="replace").strip() or "-"  # type: ignore[attr-defined]
->>>>>>> Stashed changes
     except (AttributeError, OSError):
         return "-"
 

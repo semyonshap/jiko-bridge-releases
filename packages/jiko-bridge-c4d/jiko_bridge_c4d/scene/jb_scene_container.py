@@ -1,12 +1,8 @@
-
 import c4d
-<<<<<<< Updated upstream
-from jiko_bridge_client import AssetModel
-=======
->>>>>>> Stashed changes
 
 from jiko_bridge_c4d.jb_types import JbContainer
 from jiko_bridge_c4d.scene.jb_scene_asset import JbSceneAsset
+from jiko_bridge_client import AssetModel
 
 
 class JbSceneContainer(JbSceneAsset):
@@ -42,9 +38,7 @@ class JbSceneContainer(JbSceneAsset):
 
         obj.SetName(name)
         obj[c4d.ID_BASELIST_ICON_FILE] = "12499"
-        obj[c4d.ID_BASELIST_ICON_COLORIZE_MODE] = (
-            c4d.ID_BASELIST_ICON_COLORIZE_MODE_CUSTOM
-        )
+        obj[c4d.ID_BASELIST_ICON_COLORIZE_MODE] = c4d.ID_BASELIST_ICON_COLORIZE_MODE_CUSTOM
         obj[c4d.ID_BASELIST_ICON_COLOR] = c4d.Vector(0.071, 0.949, 0.85)
 
         return obj

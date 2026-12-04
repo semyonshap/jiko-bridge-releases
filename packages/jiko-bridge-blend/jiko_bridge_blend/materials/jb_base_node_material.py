@@ -27,9 +27,7 @@ class JbBaseNodeMaterial:
         if method is not None:
             method(path)
 
-    def apply_channel(
-        self, material: bpy.types.Material, channel: str, path: str
-    ) -> None:
+    def apply_channel(self, material: bpy.types.Material, channel: str, path: str) -> None:
         """Apply a texture channel to the material."""
         self._mat = material
         material.use_nodes = True
@@ -61,9 +59,7 @@ class JbBaseNodeMaterial:
             if node.name in visited:
                 return 0
             visited.add(node.name)
-            input_nodes = [
-                link.from_node for socket in node.inputs for link in socket.links
-            ]
+            input_nodes = [link.from_node for socket in node.inputs for link in socket.links]
             if not input_nodes:
                 return 0
             return 1 + max(get_depth(n, visited) for n in input_nodes)

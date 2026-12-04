@@ -1,7 +1,6 @@
 """USD scene base: the host object and the units it is authored in."""
 
 from jiko_bridge_client import AssetModel, JbSettingsABC
-
 from jiko_bridge_usd.jb_types import JbContainer
 from jiko_bridge_usd.jb_types import JbSceneBase as JbSceneContract
 

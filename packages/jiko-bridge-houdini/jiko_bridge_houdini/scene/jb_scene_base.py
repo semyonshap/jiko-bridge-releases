@@ -1,18 +1,11 @@
 from typing import TypeGuard
 
-<<<<<<< Updated upstream
-from jiko_bridge_usd import JbScene as JbUsdScene
-=======
->>>>>>> Stashed changes
 from pxr import UsdGeom
 
 from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import JbContainer, JbMaterial, JbObject
 from jiko_bridge_houdini.jb_types import JbSceneBase as JbSceneContract
-<<<<<<< Updated upstream
-=======
 from jiko_bridge_usd import JbScene as JbUsdScene
->>>>>>> Stashed changes
 
 
 class JbSceneBase(JbSceneContract):
@@ -22,9 +15,7 @@ class JbSceneBase(JbSceneContract):
         self._source = source
         self.settings = JbSettings(source)
         self._containers = {}
-        self.usd_scene = JbUsdScene(
-            source, self.settings, self.up_axis, self.meters_per_unit
-        )
+        self.usd_scene = JbUsdScene(source, self.settings, self.up_axis, self.meters_per_unit)
 
     @property
     def source(self):

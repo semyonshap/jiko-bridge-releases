@@ -32,9 +32,7 @@ class JbXNodeMaterial(JbBaseNodeMaterial):
         filename.Set(Sdf.AssetPath(path))
         filename.GetAttr().SetColorSpace(color_space)
         # Explicit UVs also work in renderers that do not infer defaultgeomprop.
-        texcoord = self._make_shader(
-            "texcoord", "ND_texcoord_vector2", Sdf.ValueTypeNames.Float2
-        )
+        texcoord = self._make_shader("texcoord", "ND_texcoord_vector2", Sdf.ValueTypeNames.Float2)
         texcoord.CreateInput("index", Sdf.ValueTypeNames.Int).Set(0)
         texture.CreateInput("texcoord", Sdf.ValueTypeNames.Float2).ConnectToSource(
             texcoord.GetOutput("out")
@@ -43,9 +41,9 @@ class JbXNodeMaterial(JbBaseNodeMaterial):
 
     def _wire_basecolor(self, path: str) -> None:
         texture = self._make_texture_node("basecolor", path)
-        self._bsdf.CreateInput(
-            "base_color", Sdf.ValueTypeNames.Color3f
-        ).ConnectToSource(texture.GetOutput("out"))
+        self._bsdf.CreateInput("base_color", Sdf.ValueTypeNames.Color3f).ConnectToSource(
+            texture.GetOutput("out")
+        )
         self._connect_ao()
 
     def _wire_metallic(self, path: str) -> None:
@@ -56,15 +54,13 @@ class JbXNodeMaterial(JbBaseNodeMaterial):
 
     def _wire_roughness(self, path: str) -> None:
         texture = self._make_texture_node("roughness", path, "raw")
-        self._bsdf.CreateInput(
-            "specular_roughness", Sdf.ValueTypeNames.Float
-        ).ConnectToSource(texture.GetOutput("out"))
+        self._bsdf.CreateInput("specular_roughness", Sdf.ValueTypeNames.Float).ConnectToSource(
+            texture.GetOutput("out")
+        )
 
     def _wire_normal(self, path: str) -> None:
         texture = self._make_texture_node("normal", path, "raw")
-        normal = self._make_shader(
-            "normal_map", "ND_normalmap", Sdf.ValueTypeNames.Vector3f
-        )
+        normal = self._make_shader("normal_map", "ND_normalmap", Sdf.ValueTypeNames.Vector3f)
         normal.CreateInput("in", Sdf.ValueTypeNames.Vector3f).ConnectToSource(
             texture.GetOutput("out")
         )
@@ -89,9 +85,7 @@ class JbXNodeMaterial(JbBaseNodeMaterial):
     def _wire_height(self, path: str) -> None:
         texture = self._make_texture_node("height", path, "raw")
         # Match Blender's displacement midpoint of 0.5.
-        offset = self._make_shader(
-            "height_offset", "ND_subtract_float", Sdf.ValueTypeNames.Float
-        )
+        offset = self._make_shader("height_offset", "ND_subtract_float", Sdf.ValueTypeNames.Float)
         offset.CreateInput("in1", Sdf.ValueTypeNames.Float).ConnectToSource(
             texture.GetOutput("out")
         )
@@ -99,15 +93,11 @@ class JbXNodeMaterial(JbBaseNodeMaterial):
         displacement = self._make_shader(
             "displacement", "ND_displacement_float", Sdf.ValueTypeNames.Token
         )
-        displacement.CreateInput(
-            "displacement", Sdf.ValueTypeNames.Float
-        ).ConnectToSource(offset.GetOutput("out"))
-        self._mat.CreateDisplacementOutput("mtlx").ConnectToSource(
-            displacement.GetOutput("out")
+        displacement.CreateInput("displacement", Sdf.ValueTypeNames.Float).ConnectToSource(
+            offset.GetOutput("out")
         )
-        self._mat.CreateSurfaceOutput("mtlx").ConnectToSource(
-            self._bsdf.GetOutput("out")
-        )
+        self._mat.CreateDisplacementOutput("mtlx").ConnectToSource(displacement.GetOutput("out"))
+        self._mat.CreateSurfaceOutput("mtlx").ConnectToSource(self._bsdf.GetOutput("out"))
 
     def _wire_ao(self, path: str) -> None:
         self._make_texture_node("ao", path, "raw")
@@ -120,17 +110,13 @@ class JbXNodeMaterial(JbBaseNodeMaterial):
         if not ao:
             return
         base = UsdShade.Shader.Get(stage, self._mat.GetPath().AppendChild("basecolor"))
-        multiply = self._make_shader(
-            "ao_mix", "ND_multiply_color3FA", Sdf.ValueTypeNames.Color3f
-        )
+        multiply = self._make_shader("ao_mix", "ND_multiply_color3FA", Sdf.ValueTypeNames.Color3f)
         color = multiply.CreateInput("in1", Sdf.ValueTypeNames.Color3f)
         if base:
             color.ConnectToSource(base.GetOutput("out"))
         else:
             color.Set(Gf.Vec3f(0.8))
-        multiply.CreateInput("in2", Sdf.ValueTypeNames.Float).ConnectToSource(
-            ao.GetOutput("out")
+        multiply.CreateInput("in2", Sdf.ValueTypeNames.Float).ConnectToSource(ao.GetOutput("out"))
+        self._bsdf.CreateInput("base_color", Sdf.ValueTypeNames.Color3f).ConnectToSource(
+            multiply.GetOutput("out")
         )
-        self._bsdf.CreateInput(
-            "base_color", Sdf.ValueTypeNames.Color3f
-        ).ConnectToSource(multiply.GetOutput("out"))

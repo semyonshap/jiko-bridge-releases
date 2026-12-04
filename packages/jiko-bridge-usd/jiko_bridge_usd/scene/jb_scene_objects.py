@@ -93,9 +93,7 @@ class JbSceneObjects(JbSceneBase):
         path = obj.GetPath()
         stage = obj.GetStage()
         layers = set(stage.GetLayerStack())
-        layer = next(
-            (spec.layer for spec in obj.GetPrimStack() if spec.layer in layers), None
-        )
+        layer = next((spec.layer for spec in obj.GetPrimStack() if spec.layer in layers), None)
         if layer is None:
             self.logger.warning("Cannot rename %s to %s", path, name)
             return
@@ -135,11 +133,7 @@ class JbSceneObjects(JbSceneBase):
 
     def get_materials_from_objects(self, objects) -> list[JbMaterial]:
         """The selected material sockets, which are the materials of the scene."""
-        return [
-            obj
-            for obj in objects
-            if isinstance(obj, JbObject) and obj and obj.IsA("Material")
-        ]
+        return [obj for obj in objects if isinstance(obj, JbObject) and obj and obj.IsA("Material")]
 
     @staticmethod
     def subsets(obj: Usd.Prim) -> list[Usd.Prim]:

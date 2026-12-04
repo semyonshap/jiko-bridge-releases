@@ -10,13 +10,6 @@ for name in ("jiko-bridge-houdini", "jiko-bridge-usd", "jiko-bridge-client"):
     if os.path.isdir(path) and path not in sys.path:
         sys.path.insert(0, path)
 
-print("[jiko-bridge-dev] sources:", [p for p in sys.path if p.startswith(PACKAGES)])
-
-import hou
 import jiko_bridge_houdini
 
 jiko_bridge_houdini.register_shortcuts()
-print(
-    "[jiko-bridge-dev] hotkeys:",
-    hou.hotkeys.assignments("h.pane.wsheet", "h.pane.wsheet.radial:jiko_bridge"),
-)

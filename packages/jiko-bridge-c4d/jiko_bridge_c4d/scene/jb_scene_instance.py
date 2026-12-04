@@ -68,7 +68,7 @@ class JbSceneInstance(JbSceneContainer):
         for obj in objects:
             if not obj.CheckType(c4d.Oinstance):
                 continue
-            info = self.read_asset(obj)
+            info = self.asset_of(obj)
             if not info:
                 continue
             placeholder = self.create_placeholder(

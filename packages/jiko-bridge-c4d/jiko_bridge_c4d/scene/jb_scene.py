@@ -68,8 +68,10 @@ class JbScene(JbSceneFile):
         for obj in src:
             if obj.CheckType(c4d.Oinstance):
                 linked = obj[c4d.INSTANCEOBJECT_LINK]
-                if linked:
-                    self.copy_asset(linked, obj)
+                asset = self.asset_of(linked) if linked else None
+                if asset is not None:
+                    self.write_asset(obj, asset)
+                    obj.SetName(self.instance_name(asset))
 
         with self.temp_source(
             objects=src,

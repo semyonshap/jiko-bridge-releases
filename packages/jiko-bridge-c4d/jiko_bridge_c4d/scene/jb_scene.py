@@ -2,7 +2,6 @@ import os
 
 import c4d
 
-from jiko_bridge_c4d.jb_settings import JbSettings
 from jiko_bridge_c4d.jb_types import JbSource
 from jiko_bridge_c4d.materials.jb_material_importer import JbMaterialImporter
 from jiko_bridge_c4d.scene.jb_scene_file import JbSceneFile
@@ -28,10 +27,10 @@ class JbScene(JbSceneFile):
 
     up_axis = "Y"
 
-    def __init__(self, source: JbSource):
+    def __init__(self, source: JbSource, settings):
         super().__init__()
         self._source = source
-        self.settings = JbSettings(source)
+        self.settings = settings
         self.materials = JbMaterialImporter(source, self)
 
     @property

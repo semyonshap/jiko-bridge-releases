@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-import hdefereval
 import hou
 
 from jiko_bridge_houdini.jb_types import JbData
@@ -33,6 +32,8 @@ class JbSceneViewport(JbSceneBase):
         """Move the view onto the geometry the scene currently shows."""
         viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
         if isinstance(viewer, hou.SceneViewer):
+            import hdefereval
+
             hdefereval.executeDeferred(lambda: viewer.curViewport().frameAll())
 
     def capture_viewport(self) -> str | None:

@@ -2,7 +2,6 @@ import bpy
 
 from jiko_bridge_client import AssetModel, JbExportResult
 
-from ..jb_settings import JbSettings
 from ..jb_types import JbSource
 from ..materials.jb_material_importer import JbMaterialImporter
 from .jb_scene_temp import JBSceneTemp
@@ -13,9 +12,9 @@ class JbScene(JBSceneTemp):
 
     up_axis = "Y"
 
-    def __init__(self, source: JbSource):
+    def __init__(self, source: JbSource, settings):
         self._source = source
-        self.settings = JbSettings(source)
+        self.settings = settings
         self.materials = JbMaterialImporter(source, self)
 
     @property

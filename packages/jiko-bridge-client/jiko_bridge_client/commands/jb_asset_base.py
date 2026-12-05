@@ -36,8 +36,8 @@ class JbAssetBase(
         self.source = source
         self.api = JbAPI()
 
-        self.scene = self.scene_class(source)
         self.settings = settings
+        self.scene = self.scene_class(source, settings)
 
     @property
     def logger(self) -> Logger:

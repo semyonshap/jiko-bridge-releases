@@ -2,7 +2,6 @@ from typing import TypeGuard
 
 from pxr import UsdGeom
 
-from jiko_bridge_houdini.jb_settings import JbSettings
 from jiko_bridge_houdini.jb_types import JbContainer, JbMaterial, JbObject
 from jiko_bridge_houdini.jb_types import JbSceneBase as JbSceneContract
 from jiko_bridge_usd import JbScene as JbUsdScene
@@ -11,9 +10,9 @@ from jiko_bridge_usd import JbScene as JbUsdScene
 class JbSceneBase(JbSceneContract):
     """Houdini scene that delegates the shared USD work to JbUsdScene."""
 
-    def __init__(self, source):
+    def __init__(self, source, settings):
         self._source = source
-        self.settings = JbSettings(source)
+        self.settings = settings
         self._containers = {}
         self.usd_scene = JbUsdScene(source, self.settings, self.up_axis, self.meters_per_unit)
 

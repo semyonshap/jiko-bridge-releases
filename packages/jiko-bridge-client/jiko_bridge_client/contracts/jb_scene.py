@@ -43,7 +43,7 @@ class JbSceneBaseABC(
     """Abstract base class for the source, logging and axes of a scene."""
 
     @abstractmethod
-    def __init__(self, source: JbSourceT) -> None: ...
+    def __init__(self, source: JbSourceT, settings: JbSettingsABC[JbSourceT]) -> None: ...
 
     @property
     @abstractmethod

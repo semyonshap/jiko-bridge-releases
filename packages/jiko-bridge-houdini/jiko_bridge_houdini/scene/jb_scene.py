@@ -14,8 +14,8 @@ class JbScene(JbSceneFile):
 
     materials: JbMaterialImporter
 
-    def __init__(self, source: JbSource):
-        super().__init__(source)
+    def __init__(self, source: JbSource, settings):
+        super().__init__(source, settings)
         self.materials = JbMaterialImporter(source, self.usd_scene)
         self._temp = None
         self._temp_layer = None

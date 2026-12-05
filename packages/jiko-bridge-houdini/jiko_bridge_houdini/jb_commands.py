@@ -75,10 +75,9 @@ class JbCommands:
     """Single entry point of the plugin: the commands the UI calls."""
 
     def __init__(self, source: JbSource, settings: JbSettings | None = None):
-        self.source = source
-        self.settings = JbSettings(source) if settings is None else settings
-        self.asset_import = JbAssetImporter(source, self.settings)
-        self.asset_export = JbAssetExporter(source, self.settings)
-        self.asset_preview = JbAssetPreview(source, self.settings)
-        self.asset_select = JbAssetSelect(source, self.settings)
-        self.asset_solo = JbAssetSolo(source, self.settings)
+        settings = JbSettings(source) if settings is None else settings
+        self.asset_import = JbAssetImporter(source, settings)
+        self.asset_export = JbAssetExporter(source, settings)
+        self.asset_preview = JbAssetPreview(source, settings)
+        self.asset_select = JbAssetSelect(source, settings)
+        self.asset_solo = JbAssetSolo(source, settings)
